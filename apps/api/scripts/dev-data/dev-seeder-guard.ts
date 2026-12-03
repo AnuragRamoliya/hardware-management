@@ -33,7 +33,9 @@ export function assertDevSeederSafe(
       `DEV seed refused: database "${database}" is not in the allow list (*_dev, *_test, *_scratch).`,
     );
   }
-  const confirm = argv.find((value) => value.startsWith('--confirm='))?.split('=')[1];
+  const confirm =
+    argv.find((value) => value.startsWith('--confirm='))?.split('=')[1] ??
+    process.env.DEV_SEED_CONFIRM?.split('=')[1];
   if (confirm !== database) {
     throw new Error(`DEV seed refused: pass --confirm=${database}.`);
   }

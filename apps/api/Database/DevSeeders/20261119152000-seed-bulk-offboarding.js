@@ -136,13 +136,4 @@ module.exports = {
     );
     await clearSeedMarker(queryInterface, 'dev_seed_bulk_offboarding');
   },
-
-  async down(queryInterface) {
-    await queryInterface.sequelize.query(
-      "DELETE FROM offboarding_tasks WHERE ref_label IN ('ID Card Handover', 'Knowledge Transfer')",
-    );
-    await queryInterface.sequelize.query(
-      "DELETE FROM offboarding_cases WHERE case_no LIKE 'OFF-%'",
-    );
-  },
 };

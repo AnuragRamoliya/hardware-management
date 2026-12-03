@@ -32,14 +32,14 @@ const roleDefinitions = [
 ];
 
 module.exports = {
-  async up(queryInterface, Sequelize) {
+  async up(queryInterface) {
     for (const [index, name] of modules.entries()) {
       await queryInterface.sequelize.query(
         'INSERT INTO `modules` (`name`, `sortOrder`, `status`, `createdAt`, `updatedAt`) VALUES (?, ?, 1, NOW(), NOW()) ON DUPLICATE KEY UPDATE `sortOrder` = VALUES(`sortOrder`), `status` = 1',
         { replacements: [name, index + 1] },
       );
     }
-    for (const [index, role] of roleDefinitions.entries()) {
+    for (const role of roleDefinitions) {
       await queryInterface.sequelize.query(
         'INSERT INTO `roles` (`name`, `type`, `status`, `createdAt`, `updatedAt`) VALUES (?, ?, 1, NOW(), NOW()) ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1',
         { replacements: [role.name, role.type] },

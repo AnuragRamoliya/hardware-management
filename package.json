@@ -33,7 +33,7 @@
     "db:seed:reference": "npm run seed:reference --workspace=@hm/api",
     "dev:seed:bulk": "npm run seed:bulk --workspace=@hm/api",
     "dev:seed:fixture": "npm run seed:test-fixture --workspace=@hm/api",
-    "dev:seed:bulk:clean": "npm run seed:bulk:clean --workspace=@hm/api",
+    "dev:seed:bulk:clean": "npm run seed:bulk:clean --workspace=@hm/api --",
     "dev:seed:fixture:clean": "npm run seed:test-fixture:clean --workspace=@hm/api",
     "dev:seed:requests": "npm run seed:requests-bulk --workspace=@hm/api",
     "dev:seed:reports": "npm run seed:reports-bulk --workspace=@hm/api",

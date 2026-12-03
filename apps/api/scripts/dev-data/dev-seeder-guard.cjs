@@ -4,7 +4,9 @@ const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 function parseConfirm(argv) {
   const match = argv.find((value) => value.startsWith('--confirm='));
-  return match ? match.slice('--confirm='.length) : '';
+  if (match) return match.slice('--confirm='.length);
+  const envMatch = process.env.DEV_SEED_CONFIRM;
+  return envMatch ? envMatch.slice('--confirm='.length) : '';
 }
 
 function isAllowListedDatabase(database) {
