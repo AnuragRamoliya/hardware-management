@@ -12,6 +12,7 @@ interface ApiOptions<TBody = unknown> {
   method: Method;
   retried?: boolean;
   signal?: AbortSignal;
+  onUploadProgress?: AxiosRequestConfig["onUploadProgress"];
 }
 
 const API_URL = import.meta.env.VITE_HOST_API ?? "";
@@ -61,6 +62,7 @@ export async function callApi<T, TBody = unknown>(
     params: options.params,
     timeout: 120000,
     signal: options.signal,
+    onUploadProgress: options.onUploadProgress,
     validateStatus: () => true,
     headers: {
       ...options.headers,

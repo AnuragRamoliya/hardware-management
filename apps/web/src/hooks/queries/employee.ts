@@ -146,11 +146,11 @@ export function useDeleteEmployee() {
   });
 }
 
-export function useImportEmployees() {
+export function useImportEmployees(onProgress?: (progress: number) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (file: File) => {
-      const response = await importEmployeesApi(file);
+      const response = await importEmployeesApi(file, onProgress);
       if (!response.ok || !response.data) throw new Error(response.message);
       return response.data as EmployeeImportResult;
     },

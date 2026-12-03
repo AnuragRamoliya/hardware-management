@@ -115,7 +115,7 @@ export function RowActionsMenu({
         "hover:bg-muted hover:text-foreground active:bg-muted/80",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "data-[state=open]:bg-muted data-[state=open]:text-foreground",
-        "disabled:pointer-events-none disabled:opacity-40",
+        "disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground",
         // Touch target expansion for mobile (44px)
         "before:absolute before:-inset-1 before:content-[''] sm:before:hidden",
         className,

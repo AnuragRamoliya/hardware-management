@@ -54,13 +54,19 @@ export interface AssetImportResult {
   errors: Array<{ row: number; message: string }>;
 }
 
-export function importAssetsApi(file: File) {
+export function importAssetsApi(
+  file: File,
+  onProgress?: (progress: number) => void,
+) {
   const body = new FormData();
   body.append("file", file);
   return callApi<AssetImportResult, FormData>({
     url: endPoints.asset.import,
     method: api_methods.POST,
     body,
+    onUploadProgress: (event) => {
+      if (event.total) onProgress?.((event.loaded / event.total) * 100);
+    },
   });
 }
 

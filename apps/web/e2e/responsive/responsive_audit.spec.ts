@@ -8,6 +8,10 @@ import {
   checkR6_TouchTargets,
   checkR7_LayoutStability,
   checkR10_Accessibility,
+  checkR12_OverlayTextOverlap,
+  checkR13_OverlayScroll,
+  checkR14_ControlWrapping,
+  checkR15_DisabledContrast,
 } from "./responsive_checker";
 
 const AUTH_PAGES = [
@@ -45,6 +49,24 @@ const EMPLOYEE_PAGES = [
   { id: "OFF-07", path: "/portal/offboarding", name: "Portal Offboarding" },
 ];
 
+async function expectOverlayChecks(
+  page: import("@playwright/test").Page,
+  inventoryId: string,
+) {
+  const checks = await Promise.all([
+    checkR12_OverlayTextOverlap(page),
+    checkR13_OverlayScroll(page),
+    checkR14_ControlWrapping(page),
+    checkR15_DisabledContrast(page),
+  ]);
+  for (const result of checks) {
+    expect(
+      result.passed,
+      `[${inventoryId}] ${result.checkId} failure: ${result.details}`,
+    ).toBe(true);
+  }
+}
+
 test.describe("Phase 9 Responsive & UI Harness - Public & Auth Pages", () => {
   for (const pageItem of AUTH_PAGES) {
     test(`${pageItem.id} - ${pageItem.name} responsive & layout audit`, async ({
@@ -81,6 +103,7 @@ test.describe("Phase 9 Responsive & UI Harness - Public & Auth Pages", () => {
       expect(r10.passed, `[${pageItem.id}] R10 failure: ${r10.details}`).toBe(
         true,
       );
+      await expectOverlayChecks(page, pageItem.id);
     });
   }
 });
@@ -143,6 +166,7 @@ test.describe("Phase 9 Responsive & UI Harness - Super Admin Module Pages", () =
       expect(r10.passed, `[${pageItem.id}] R10 failure: ${r10.details}`).toBe(
         true,
       );
+      await expectOverlayChecks(page, pageItem.id);
     });
   }
 
@@ -163,6 +187,7 @@ test.describe("Phase 9 Responsive & UI Harness - Super Admin Module Pages", () =
 
     const r1 = await checkR1_HorizontalScroll(page);
     expect(r1.passed, `[NAV-02] R1 failure: ${r1.details}`).toBe(true);
+    await expectOverlayChecks(page, "NAV-02");
   });
 
   test("EMP-02 - Employee Add Drawer renders full-screen Sheet on mobile with proper inputs", async ({
@@ -184,6 +209,7 @@ test.describe("Phase 9 Responsive & UI Harness - Super Admin Module Pages", () =
 
       const r5 = await checkR5_FormLayout(page, isMobile);
       expect(r5.passed, `[EMP-02] R5 failure: ${r5.details}`).toBe(true);
+      await expectOverlayChecks(page, "EMP-02");
 
       // Close drawer
       await page.keyboard.press("Escape");
@@ -248,6 +274,7 @@ test.describe("Phase 9 Responsive & UI Harness - Employee Portal Pages", () => {
       expect(r10.passed, `[${pageItem.id}] R10 failure: ${r10.details}`).toBe(
         true,
       );
+      await expectOverlayChecks(page, pageItem.id);
     });
   }
 });

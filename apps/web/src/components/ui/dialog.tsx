@@ -1,6 +1,6 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import type { HTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Dialog({
@@ -36,7 +36,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         id={id}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 max-h-[min(92dvh,calc(100dvh-2rem))] w-[calc(100%-24px)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none",
+          "fixed left-1/2 top-1/2 z-50 min-w-0 max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem))] w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none",
           className,
         )}
       >
@@ -44,7 +44,7 @@ export function DialogContent({
         {!hideClose && (
           <DialogPrimitive.Close
             aria-label="Close dialog"
-            className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground hover:bg-muted"
+            className="absolute right-3 top-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>
@@ -53,8 +53,35 @@ export function DialogContent({
     </DialogPrimitive.Portal>
   );
 }
-export const DialogTitle = DialogPrimitive.Title;
-export const DialogDescription = DialogPrimitive.Description;
+export function DialogTitle({
+  className,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Title>) {
+  return (
+    <DialogPrimitive.Title
+      className={cn(
+        "min-w-0 break-words pr-10 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function DialogDescription({
+  className,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Description>) {
+  return (
+    <DialogPrimitive.Description
+      className={cn(
+        "min-w-0 break-words pr-10 text-sm leading-normal text-muted-foreground [overflow-wrap:anywhere]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 export function DialogHeader({
   className,
@@ -63,7 +90,7 @@ export function DialogHeader({
   return (
     <div
       className={cn(
-        "flex flex-col space-y-1.5 text-center sm:text-left mb-4",
+        "flex min-w-0 flex-col space-y-2 text-left mb-4",
         className,
       )}
       {...props}

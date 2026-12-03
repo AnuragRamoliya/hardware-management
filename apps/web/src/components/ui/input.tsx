@@ -22,7 +22,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       type={type}
       data-hm={dataHm || type || "text"}
       className={cn(
-        "w-full rounded-md border border-input bg-card placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60",
+        "w-full rounded-md border border-input bg-card placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:placeholder:text-muted-foreground",
         "aria-[invalid=true]:border-danger aria-[invalid=true]:focus-visible:ring-danger",
         sizeClasses[sizeVariant],
         className,

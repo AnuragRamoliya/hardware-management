@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 
 export interface ActionDialogLayoutProps {
@@ -24,14 +30,14 @@ export function ActionDialogLayout({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={maxWidth}>
-        <div>
+        <DialogHeader>
           <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
-          {description && (
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-          )}
-        </div>
-        {summaryCard && <Card className="p-3 bg-muted/30">{summaryCard}</Card>}
-        <div className="mt-2">{children}</div>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        {summaryCard && (
+          <Card className="min-w-0 bg-muted/30 p-3">{summaryCard}</Card>
+        )}
+        <div className="mt-2 min-w-0">{children}</div>
       </DialogContent>
     </Dialog>
   );
