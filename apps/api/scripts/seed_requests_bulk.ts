@@ -1,11 +1,9 @@
 import { sequelize, app_settings, employees, requests } from '../Database/Schema';
 import { STATUS } from '@hm/shared';
+import { assertDevSeederSafe } from './dev-data/dev-seeder-guard';
 
 async function seedBulkRequests() {
-  if (process.env.NODE_ENV === 'production') {
-    console.error('FATAL: seed:requests-bulk is forbidden in production environment.');
-    process.exit(1);
-  }
+  assertDevSeederSafe();
 
   console.log('--- Starting Phase 4: Bulk Requests Seeder (20,000 items) ---');
 

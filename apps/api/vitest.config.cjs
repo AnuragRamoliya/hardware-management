@@ -2,6 +2,7 @@ const { defineConfig } = require('vitest/config');
 
 module.exports = defineConfig({
   test: {
+    setupFiles: ['./tests/setup/test-database.guard.ts'],
     environment: 'node',
     exclude: ['dist/**', 'node_modules/**'],
     clearMocks: true,

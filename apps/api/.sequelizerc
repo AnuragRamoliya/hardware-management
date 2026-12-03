@@ -3,6 +3,6 @@ const path = require('node:path');
 module.exports = {
   config: path.resolve('Config', 'database.cjs'),
   'models-path': path.resolve('Database', 'Schema'),
-  'seeders-path': path.resolve('Database', 'Seeders'),
+  'seeders-path': path.resolve('Database', 'EssentialSeeders'),
   'migrations-path': path.resolve('Database', 'Migrations'),
 };

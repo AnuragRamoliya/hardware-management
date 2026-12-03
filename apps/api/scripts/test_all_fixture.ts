@@ -4,8 +4,10 @@ import { exportReportToCsv } from '../Reports/exporters/csv_exporter';
 import { exportReportToXlsx } from '../Reports/exporters/xlsx_exporter';
 import { exportReportToPdf } from '../Reports/exporters/pdf_exporter';
 import { Writable } from 'node:stream';
+import { assertTestDatabase } from './dev-data/dev-seeder-guard';
 
 async function runFixtureTests() {
+  assertTestDatabase();
   console.log('=== Running Full System Test Fixture & Verification Suite ===\n');
 
   let passed = 0;

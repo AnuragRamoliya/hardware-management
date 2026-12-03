@@ -1,5 +1,12 @@
 'use strict';
 
+const {
+  assertDevSeederSafe,
+  markSeed,
+  hasSeedMarker,
+  clearSeedMarker,
+} = require('../../scripts/dev-data/dev-seeder-guard.cjs');
+
 const firstNames = [
   'Aarav',
   'Aditi',
@@ -49,9 +56,7 @@ const batchSize = 1_000;
 
 module.exports = {
   async up(queryInterface) {
-    if (process.env.NODE_ENV !== 'development') {
-      throw new Error('The bulk employee seeder is only available when NODE_ENV=development.');
-    }
+    assertDevSeederSafe();
 
     for (let start = 1; start <= rowCount; start += batchSize) {
       const end = Math.min(start + batchSize - 1, rowCount);
@@ -78,16 +83,17 @@ module.exports = {
         updateOnDuplicate: ['first_name', 'last_name', 'email', 'employment_status', 'status'],
       });
     }
+    await markSeed(queryInterface, 'dev_seed_bulk_employees', String(rowCount));
   },
 
   async down(queryInterface) {
-    if (process.env.NODE_ENV !== 'development') {
-      throw new Error('The bulk employee seeder is only available when NODE_ENV=development.');
-    }
+    assertDevSeederSafe();
+    if (!(await hasSeedMarker(queryInterface, 'dev_seed_bulk_employees'))) return;
     await queryInterface.bulkDelete(
       'employees',
       { employee_code: { [require('sequelize').Op.like]: 'LOADTEST-%' } },
       {},
     );
+    await clearSeedMarker(queryInterface, 'dev_seed_bulk_employees');
   },
 };

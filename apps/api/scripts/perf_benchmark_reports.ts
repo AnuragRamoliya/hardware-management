@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ALL_REPORTS, getReport } from '../Reports/registry';
 import { exportReportToCsv } from '../Reports/exporters/csv_exporter';
 import { Writable } from 'node:stream';
+import { assertTestDatabase } from './dev-data/dev-seeder-guard';
 
 function percentile(sortedArr: number[], p: number): number {
   if (sortedArr.length === 0) return 0;
@@ -11,6 +12,7 @@ function percentile(sortedArr: number[], p: number): number {
 }
 
 async function runBenchmark() {
+  assertTestDatabase();
   console.log('=== Running Phase 6 Performance Benchmarks across all 10 Reports ===');
 
   const adminActor = {

@@ -5,6 +5,7 @@ import type { UserInfo } from '../Types/api';
 import { ResourceController } from './resources';
 import { users } from '../Database/Schema';
 import { MODULES } from '../Config/constant';
+import { assertTestDatabase } from '../scripts/dev-data/dev-seeder-guard';
 
 function body(request: Request): Record<string, unknown> {
   if (typeof request.body !== 'object' || request.body === null || Array.isArray(request.body))
@@ -67,6 +68,7 @@ export class UserController extends ResourceController {
 
   async unlock(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      assertTestDatabase();
       const currentActor = actor(req);
       const targetUserId = Number(req.params.id);
       res.handler.success(await this.userModel.adminUnlock(targetUserId, currentActor));

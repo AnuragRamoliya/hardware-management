@@ -26,7 +26,10 @@ import { computeRowHash, GENESIS_HASH } from '../Utils/hash_chain';
 
 const FIXTURE_DATE = new Date('2026-11-20T10:00:00.000Z');
 
+import { assertTestDatabase } from './dev-data/dev-seeder-guard';
+
 async function seedTestFixture() {
+  assertTestDatabase();
   console.log('=== Seeding Deterministic Test Fixture for Full-System Verification ===');
 
   const now = FIXTURE_DATE;

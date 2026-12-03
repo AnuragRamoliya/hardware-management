@@ -1,7 +1,15 @@
 'use strict';
 
+const {
+  assertDevSeederSafe,
+  markSeed,
+  hasSeedMarker,
+  clearSeedMarker,
+} = require('../../scripts/dev-data/dev-seeder-guard.cjs');
+
 module.exports = {
   async up(queryInterface) {
+    assertDevSeederSafe();
     const [[adminUser]] = await queryInterface.sequelize.query(
       'SELECT id FROM users WHERE status = 1 LIMIT 1',
     );
@@ -114,6 +122,19 @@ module.exports = {
     for (let i = 0; i < tasks.length; i += batchSize) {
       await queryInterface.bulkInsert('offboarding_tasks', tasks.slice(i, i + batchSize));
     }
+    await markSeed(queryInterface, 'dev_seed_bulk_offboarding', String(cases.length));
+  },
+
+  async down(queryInterface) {
+    assertDevSeederSafe();
+    if (!(await hasSeedMarker(queryInterface, 'dev_seed_bulk_offboarding'))) return;
+    await queryInterface.sequelize.query(
+      "DELETE ot FROM offboarding_tasks ot JOIN offboarding_cases oc ON oc.id = ot.case_id WHERE oc.case_no LIKE 'OFF-%'",
+    );
+    await queryInterface.sequelize.query(
+      "DELETE FROM offboarding_cases WHERE case_no LIKE 'OFF-%'",
+    );
+    await clearSeedMarker(queryInterface, 'dev_seed_bulk_offboarding');
   },
 
   async down(queryInterface) {

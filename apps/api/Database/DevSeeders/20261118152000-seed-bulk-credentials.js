@@ -1,5 +1,12 @@
 'use strict';
 
+const {
+  assertDevSeederSafe,
+  markSeed,
+  hasSeedMarker,
+  clearSeedMarker,
+} = require('../../scripts/dev-data/dev-seeder-guard.cjs');
+
 const crypto = require('node:crypto');
 
 const rowCount = 20_000;
@@ -23,9 +30,7 @@ function encryptDevSecret(plaintext, aad, devKeyBuffer) {
 
 module.exports = {
   async up(queryInterface) {
-    if (process.env.NODE_ENV !== 'development') {
-      throw new Error('The bulk credential seeder is only available when NODE_ENV=development.');
-    }
+    assertDevSeederSafe();
 
     const [empRows] = await queryInterface.sequelize.query(
       'SELECT `id` FROM `employees` LIMIT 1000',
@@ -81,14 +86,15 @@ module.exports = {
 
       await queryInterface.bulkInsert('credentials', rows);
     }
+    await markSeed(queryInterface, 'dev_seed_bulk_credentials', String(rowCount));
   },
 
   async down(queryInterface) {
-    if (process.env.NODE_ENV !== 'development') {
-      throw new Error('The bulk credential seeder is only available when NODE_ENV=development.');
-    }
+    assertDevSeederSafe();
+    if (!(await hasSeedMarker(queryInterface, 'dev_seed_bulk_credentials'))) return;
     await queryInterface.bulkDelete('credentials', {
       label: { [require('sequelize').Op.like]: 'LOADTEST-%' },
     });
+    await clearSeedMarker(queryInterface, 'dev_seed_bulk_credentials');
   },
 };

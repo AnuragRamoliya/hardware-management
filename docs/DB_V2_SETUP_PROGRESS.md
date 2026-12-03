@@ -5,7 +5,7 @@
 - Branch: `chore/db-v2-setup`
 - Task: create `hardware_store_v2`, isolate dev/test data, and verify a clean production-like database.
 - Step 0 inventory: complete.
-- Step 1 seeder lockdown: not started.
+- Step 1 seeder lockdown: implementation complete; guard tests passed.
 - Step 2 V2 creation: not started.
 - Step 3 lockdown proof: not started.
 - Step 4 employee import: not started.

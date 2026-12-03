@@ -1,13 +1,19 @@
 'use strict';
 
+const {
+  assertDevSeederSafe,
+  markSeed,
+  hasSeedMarker,
+  clearSeedMarker,
+} = require('../../scripts/dev-data/dev-seeder-guard.cjs');
+
 const rowCount = 100_000;
 const batchSize = 1_000;
 const conditions = ['new', 'good', 'fair', 'poor'];
 
 module.exports = {
   async up(queryInterface) {
-    if (process.env.NODE_ENV !== 'development')
-      throw new Error('The bulk asset seeder is only available when NODE_ENV=development.');
+    assertDevSeederSafe();
     for (let start = 1; start <= rowCount; start += batchSize) {
       const end = Math.min(start + batchSize - 1, rowCount);
       const now = new Date();
@@ -45,12 +51,14 @@ module.exports = {
         ],
       });
     }
+    await markSeed(queryInterface, 'dev_seed_bulk_assets', String(rowCount));
   },
   async down(queryInterface) {
-    if (process.env.NODE_ENV !== 'development')
-      throw new Error('The bulk asset seeder is only available when NODE_ENV=development.');
+    assertDevSeederSafe();
+    if (!(await hasSeedMarker(queryInterface, 'dev_seed_bulk_assets'))) return;
     await queryInterface.bulkDelete('assets', {
       serial_no: { [require('sequelize').Op.like]: 'LOADTEST-%' },
     });
+    await clearSeedMarker(queryInterface, 'dev_seed_bulk_assets');
   },
 };
