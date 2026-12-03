@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "migrate": "sequelize-cli db:migrate",
+    "migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "seed": "npm run seed:essential",
     "seed:essential": "sequelize-cli db:seed:all",
     "seed:reference": "sequelize-cli db:seed:all --seeders-path Database/ReferenceSeeders",

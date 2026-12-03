@@ -123,6 +123,11 @@ module.exports = {
 
   async down(queryInterface) {
     await queryInterface.dropTable('notification_preferences');
+    try {
+      await queryInterface.removeConstraint('notifications', 'notifications_ibfk_1');
+    } catch {
+      // Constraint name may differ on restored or generated databases.
+    }
     await queryInterface.removeIndex('notifications', 'idx_notifications_user_read');
     await queryInterface.removeIndex('notifications', 'idx_notifications_category');
     await queryInterface.removeColumn('notifications', 'priority');
