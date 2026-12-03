@@ -7,6 +7,8 @@
 - Step 0 inventory: complete.
 - Step 1 seeder lockdown: implementation complete; guard tests passed.
 - Step 2 V2 creation: migrations and essential seeds complete; Super Admin created; full state report obtained.
+- Step 3 lockdown proof: V2, production, old database, and missing-confirm refusals verified; scratch bulk/clean proof obtained.
+- Step 4 employee import: not implemented.
 - Step 3 lockdown proof: not started.
 - Step 4 employee import: not started.
 
