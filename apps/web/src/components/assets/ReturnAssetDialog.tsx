@@ -13,6 +13,7 @@ import {
 import { useReturnAsset } from "@/hooks/queries/assets";
 import { ASSET_CONDITIONS } from "@/utils/constants";
 import type { AssetRecord } from "@/api/assets";
+import { ASSET_RETURN_STATUS } from "@hm/shared";
 
 interface ReturnAssetDialogProps {
   open: boolean;
@@ -21,10 +22,19 @@ interface ReturnAssetDialogProps {
 }
 
 const destinationStatusOptions = [
-  { value: "1", label: "Available (Ready for redeployment)" },
-  { value: "4", label: "In repair (Requires maintenance)" },
-  { value: "5", label: "Retired (Decommission from inventory)" },
-  { value: "6", label: "Lost / Damaged beyond repair" },
+  {
+    value: ASSET_RETURN_STATUS.AVAILABLE,
+    label: "Available (Ready for redeployment)",
+  },
+  {
+    value: ASSET_RETURN_STATUS.IN_REPAIR,
+    label: "In repair (Requires maintenance)",
+  },
+  {
+    value: ASSET_RETURN_STATUS.RETIRED,
+    label: "Retired (Decommission from inventory)",
+  },
+  { value: ASSET_RETURN_STATUS.LOST, label: "Lost / Damaged beyond repair" },
 ];
 
 export function ReturnAssetDialog({
@@ -38,7 +48,7 @@ export function ReturnAssetDialog({
     resolver: yupResolver(returnAssetSchema),
     defaultValues: {
       return_condition: "good",
-      to_status: "1",
+      to_status: ASSET_RETURN_STATUS.AVAILABLE,
       notes: "",
     },
   });
@@ -54,7 +64,7 @@ export function ReturnAssetDialog({
       reset({
         return_condition:
           (asset?.condition as "new" | "good" | "fair" | "poor") ?? "good",
-        to_status: "1",
+        to_status: ASSET_RETURN_STATUS.AVAILABLE,
         notes: "",
       });
     }

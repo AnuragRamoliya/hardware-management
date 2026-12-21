@@ -8,17 +8,26 @@ import {
 } from '../Models/asset_assignment';
 import { createActivityLog } from '../Utils/helpers';
 import type { UserInfo } from '../Types/api';
-import { REALTIME_EVENTS, REALTIME_ROOMS } from '@hm/shared';
+import {
+  ASSET_RETURN_STATUSES,
+  ASSET_RETURN_STATUS,
+  ASSET_STATUS,
+  REALTIME_EVENTS,
+  REALTIME_ROOMS,
+  type AssetReturnStatus,
+} from '@hm/shared';
 import { realtimeService } from './realtime.service';
 
 const assetStatus = {
-  available: 1,
-  assigned: 2,
-  pending_return: 3,
-  in_repair: 4,
-  retired: 5,
-  lost: 6,
+  available: ASSET_STATUS.AVAILABLE,
+  assigned: ASSET_STATUS.ASSIGNED,
+  pending_return: ASSET_STATUS.PENDING_RETURN,
+  in_repair: ASSET_STATUS.IN_REPAIR,
+  retired: ASSET_STATUS.RETIRED,
+  lost: ASSET_STATUS.LOST,
 } as const;
+const isAssetReturnStatus = (value: unknown): value is AssetReturnStatus =>
+  ASSET_RETURN_STATUSES.some((status) => status === value);
 const actorLabel = (actor: UserInfo) => `${actor.first_name} ${actor.last_name}`;
 const plain = (value: import('sequelize').Model) => value.get({ plain: true }) as RowAttributes;
 
@@ -179,7 +188,7 @@ export class AssetAssignmentService {
       asset_id?: number;
       return_condition?: string;
       notes?: string;
-      to_status?: string;
+      to_status?: AssetReturnStatus;
     },
     actor: UserInfo,
     existingTransaction?: Transaction,
@@ -198,11 +207,14 @@ export class AssetAssignmentService {
       asset_id?: number;
       return_condition?: string;
       notes?: string;
-      to_status?: string;
+      to_status?: AssetReturnStatus;
     },
     actor: UserInfo,
     transaction: Transaction,
   ) {
+    const statusName = input.to_status ?? ASSET_RETURN_STATUS.AVAILABLE;
+    if (!isAssetReturnStatus(statusName))
+      throw new AppError(422, 'Invalid return destination status.');
     const assignment = await asset_assignments.findOne({
       where: {
         ...(input.assignment_id ? { id: input.assignment_id } : { asset_id: input.asset_id }),
@@ -215,10 +227,7 @@ export class AssetAssignmentService {
     const assetId = Number(assignment.get('asset_id'));
     const asset = await assets.findByPk(assetId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!asset) throw new AppError(404, 'Asset not found.');
-    const statusName = input.to_status ?? 'available';
-    const nextStatus = assetStatus[statusName as keyof typeof assetStatus];
-    if (![1, 4, 5, 6].includes(nextStatus))
-      throw new AppError(422, 'Invalid return destination status.');
+    const nextStatus = assetStatus[statusName];
     const now = new Date();
     await assignment.update(
       {
@@ -350,7 +359,7 @@ export class AssetAssignmentService {
     items: Array<{
       asset_id?: number;
       assignment_id?: number;
-      to_status?: string;
+      to_status?: AssetReturnStatus;
       return_condition?: string;
       notes?: string;
     }>,
@@ -359,6 +368,8 @@ export class AssetAssignmentService {
   ) {
     if (!Array.isArray(items) || items.length > 100)
       throw new AppError(422, 'Provide up to 100 returns.');
+    if (items.some((item) => item.to_status !== undefined && !isAssetReturnStatus(item.to_status)))
+      throw new AppError(422, 'Invalid return destination status.');
     if (allOrNothing)
       return sequelize.transaction(async (transaction) =>
         Promise.all(items.map((item) => this.returnInTransaction(item, actor, transaction))),

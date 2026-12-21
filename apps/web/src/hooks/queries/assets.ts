@@ -4,6 +4,7 @@ import { assetsApi, type AssetRecord } from "@/api/assets";
 import { callApi } from "@/api/callApi";
 import { api_methods, endPoints } from "@/api/endpoint";
 import type { ListQuery } from "@/types";
+import type { AssetReturnStatus } from "@hm/shared";
 
 export const assetKeys = {
   all: ["assets"] as const,
@@ -233,7 +234,7 @@ export function useReturnAsset() {
       asset_id: number;
       return_condition?: string;
       notes?: string;
-      to_status?: string;
+      to_status?: AssetReturnStatus;
     }) => {
       const response = await assetsApi.returnAsset(payload);
       if (!response.ok) throw new Error(response.message);
@@ -323,7 +324,7 @@ export function useBulkReturnAssets() {
         asset_id: number;
         return_condition?: string;
         notes?: string;
-        to_status?: string;
+        to_status?: AssetReturnStatus;
       }>;
       allOrNothing?: boolean;
     }) => {

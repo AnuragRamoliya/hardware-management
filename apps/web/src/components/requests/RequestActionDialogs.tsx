@@ -24,6 +24,9 @@ import {
   REQUEST_STATUS_LABELS,
   REQUEST_STATUS_TONES,
   REQUEST_PRIORITY_LABELS,
+  ASSET_RETURN_STATUS,
+  ASSET_RETURN_STATUSES,
+  type AssetReturnStatus,
   type RequestDto,
 } from "@hm/shared";
 
@@ -263,7 +266,9 @@ export function FulfilRequestDialog({
   const [loanerAssetId, setLoanerAssetId] = useState<string>("");
   const [licenseId, setLicenseId] = useState<string>("");
   const [returnCondition, setReturnCondition] = useState<string>("good");
-  const [toStatus, setToStatus] = useState<string>("available");
+  const [toStatus, setToStatus] = useState<AssetReturnStatus>(
+    ASSET_RETURN_STATUS.AVAILABLE,
+  );
   const [vendorId, setVendorId] = useState<string>("");
   const [cost, setCost] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
@@ -283,6 +288,12 @@ export function FulfilRequestDialog({
   });
 
   const requestType = request ? request.request_type : 1;
+  const updateToStatus = (value: string) => {
+    const status = ASSET_RETURN_STATUSES.find(
+      (candidate) => candidate === value,
+    );
+    if (status) setToStatus(status);
+  };
 
   useEffect(() => {
     if (open) {
@@ -291,7 +302,7 @@ export function FulfilRequestDialog({
       setLoanerAssetId("");
       setLicenseId("");
       setReturnCondition("good");
-      setToStatus("available");
+      setToStatus(ASSET_RETURN_STATUS.AVAILABLE);
       setVendorId("");
       setCost("");
       setNotes("");
@@ -440,11 +451,17 @@ export function FulfilRequestDialog({
                   <NativeSelect
                     id="to-status"
                     value={toStatus}
-                    onChange={(e) => setToStatus(e.target.value)}
+                    onChange={(e) => updateToStatus(e.target.value)}
                   >
-                    <option value="available">Available in Stock</option>
-                    <option value="in_repair">Needs Repair</option>
-                    <option value="retired">Retired / Surplus</option>
+                    <option value={ASSET_RETURN_STATUS.AVAILABLE}>
+                      Available in Stock
+                    </option>
+                    <option value={ASSET_RETURN_STATUS.IN_REPAIR}>
+                      Needs Repair
+                    </option>
+                    <option value={ASSET_RETURN_STATUS.RETIRED}>
+                      Retired / Surplus
+                    </option>
                   </NativeSelect>
                 </div>
               </div>
@@ -550,11 +567,15 @@ export function FulfilRequestDialog({
                 <NativeSelect
                   id="ret-status"
                   value={toStatus}
-                  onChange={(e) => setToStatus(e.target.value)}
+                  onChange={(e) => updateToStatus(e.target.value)}
                 >
-                  <option value="available">Available in Stock</option>
-                  <option value="in_repair">Needs Repair</option>
-                  <option value="retired">Retired</option>
+                  <option value={ASSET_RETURN_STATUS.AVAILABLE}>
+                    Available in Stock
+                  </option>
+                  <option value={ASSET_RETURN_STATUS.IN_REPAIR}>
+                    Needs Repair
+                  </option>
+                  <option value={ASSET_RETURN_STATUS.RETIRED}>Retired</option>
                 </NativeSelect>
               </div>
             </div>

@@ -8,6 +8,7 @@ import type {
   RequestStatusHistoryDto,
   RequestAttachmentDto,
   RequestStatsDto,
+  AssetReturnStatus,
 } from "@hm/shared";
 
 export type {
@@ -46,7 +47,7 @@ export interface FulfilRequestPayload {
   loaner_asset_id?: number;
   license_id?: number;
   return_condition?: string;
-  to_status?: string;
+  to_status?: AssetReturnStatus;
   vendor_id?: number;
   cost?: number;
   notes?: string;

@@ -1,5 +1,11 @@
 import { Transaction } from 'sequelize';
-import { REQUEST_TYPE, REQUEST_STATUS, MODULES } from '@hm/shared';
+import {
+  REQUEST_TYPE,
+  REQUEST_STATUS,
+  MODULES,
+  ASSET_RETURN_STATUS,
+  type AssetReturnStatus,
+} from '@hm/shared';
 import { AppError } from '../Config/app_error';
 import {
   sequelize,
@@ -25,7 +31,7 @@ export interface FulfilInput {
   loaner_asset_id?: number; // For repair
   license_id?: number; // For software_access
   return_condition?: string; // For change_replace / return
-  to_status?: string; // For return / change_replace
+  to_status?: AssetReturnStatus; // For return / change_replace
   vendor_id?: number; // For repair
   cost?: number; // For repair
   notes?: string;
@@ -132,7 +138,7 @@ export class RequestFulfilmentService {
             {
               asset_id: currentAssetId,
               return_condition: input.return_condition || 'good',
-              to_status: input.to_status || 'available',
+              to_status: input.to_status ?? ASSET_RETURN_STATUS.AVAILABLE,
               notes: `Returned via Replacement Request #${req.get('request_no')}`,
             },
             actor,
@@ -166,7 +172,7 @@ export class RequestFulfilmentService {
               {
                 asset_id: currentAssetId,
                 return_condition: 'needs_repair',
-                to_status: 'in_repair',
+                to_status: ASSET_RETURN_STATUS.IN_REPAIR,
                 notes: `Sent for repair via Request #${req.get('request_no')}`,
               },
               actor,
@@ -247,7 +253,7 @@ export class RequestFulfilmentService {
             {
               asset_id: currentAssetId,
               return_condition: input.return_condition || 'good',
-              to_status: input.to_status || 'available',
+              to_status: input.to_status ?? ASSET_RETURN_STATUS.AVAILABLE,
               notes: `Returned via Request #${req.get('request_no')}`,
             },
             actor,

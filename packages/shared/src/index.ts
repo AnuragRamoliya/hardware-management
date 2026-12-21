@@ -161,6 +161,22 @@ export const ASSET_STATUS = {
   LOST: 6,
 } as const;
 
+export const ASSET_RETURN_STATUS = {
+  AVAILABLE: "available",
+  IN_REPAIR: "in_repair",
+  RETIRED: "retired",
+  LOST: "lost",
+} as const;
+
+export const ASSET_RETURN_STATUSES = [
+  ASSET_RETURN_STATUS.AVAILABLE,
+  ASSET_RETURN_STATUS.IN_REPAIR,
+  ASSET_RETURN_STATUS.RETIRED,
+  ASSET_RETURN_STATUS.LOST,
+] as const;
+
+export type AssetReturnStatus = (typeof ASSET_RETURN_STATUSES)[number];
+
 export const USER_STATUS = {
   INACTIVE: 0,
   ACTIVE: 1,
@@ -1037,15 +1053,9 @@ export const OFFBOARDING_RETURN_CONDITION = {
 export type OffboardingReturnCondition =
   (typeof OFFBOARDING_RETURN_CONDITION)[keyof typeof OFFBOARDING_RETURN_CONDITION];
 
-export const OFFBOARDING_TO_STATUS = {
-  AVAILABLE: "available",
-  IN_REPAIR: "in_repair",
-  RETIRED: "retired",
-  LOST: "lost",
-} as const;
+export const OFFBOARDING_TO_STATUS = ASSET_RETURN_STATUS;
 
-export type OffboardingToStatus =
-  (typeof OFFBOARDING_TO_STATUS)[keyof typeof OFFBOARDING_TO_STATUS];
+export type OffboardingToStatus = AssetReturnStatus;
 
 // Label & Tone Maps
 

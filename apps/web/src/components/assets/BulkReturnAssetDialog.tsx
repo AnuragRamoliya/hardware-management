@@ -13,6 +13,7 @@ import {
 import { useBulkReturnAssets } from "@/hooks/queries/assets";
 import { ASSET_CONDITIONS } from "@/utils/constants";
 import type { AssetRecord } from "@/api/assets";
+import { ASSET_RETURN_STATUS } from "@hm/shared";
 
 interface BulkReturnAssetDialogProps {
   open: boolean;
@@ -22,10 +23,19 @@ interface BulkReturnAssetDialogProps {
 }
 
 const destinationStatusOptions = [
-  { value: "1", label: "Available (Ready for redeployment)" },
-  { value: "4", label: "In repair (Requires maintenance)" },
-  { value: "5", label: "Retired (Decommission from inventory)" },
-  { value: "6", label: "Lost / Damaged beyond repair" },
+  {
+    value: ASSET_RETURN_STATUS.AVAILABLE,
+    label: "Available (Ready for redeployment)",
+  },
+  {
+    value: ASSET_RETURN_STATUS.IN_REPAIR,
+    label: "In repair (Requires maintenance)",
+  },
+  {
+    value: ASSET_RETURN_STATUS.RETIRED,
+    label: "Retired (Decommission from inventory)",
+  },
+  { value: ASSET_RETURN_STATUS.LOST, label: "Lost / Damaged beyond repair" },
 ];
 
 export function BulkReturnAssetDialog({
@@ -40,7 +50,7 @@ export function BulkReturnAssetDialog({
     resolver: yupResolver(bulkReturnAssetSchema),
     defaultValues: {
       return_condition: "good",
-      to_status: "1",
+      to_status: ASSET_RETURN_STATUS.AVAILABLE,
       notes: "",
     },
   });
@@ -53,7 +63,11 @@ export function BulkReturnAssetDialog({
 
   useEffect(() => {
     if (open) {
-      reset({ return_condition: "good", to_status: "1", notes: "" });
+      reset({
+        return_condition: "good",
+        to_status: ASSET_RETURN_STATUS.AVAILABLE,
+        notes: "",
+      });
     }
   }, [open, reset]);
 

@@ -1,4 +1,9 @@
 import * as yup from "yup";
+import {
+  ASSET_RETURN_STATUS,
+  ASSET_RETURN_STATUSES,
+  type AssetReturnStatus,
+} from "@hm/shared";
 import { FORM_VALIDATION } from "@/utils/form-validation";
 
 export const assignAssetSchema = yup.object({
@@ -21,7 +26,10 @@ export const returnAssetSchema = yup.object({
     .string()
     .oneOf(["new", "good", "fair", "poor"])
     .required(FORM_VALIDATION.REQUIRED),
-  to_status: yup.string().oneOf(["1", "4", "5", "6"]).default("1"),
+  to_status: yup
+    .mixed<AssetReturnStatus>()
+    .oneOf([...ASSET_RETURN_STATUSES])
+    .default(ASSET_RETURN_STATUS.AVAILABLE),
   notes: yup.string().trim().nullable(),
 });
 
@@ -61,7 +69,10 @@ export const bulkReturnAssetSchema = yup.object({
     .string()
     .oneOf(["new", "good", "fair", "poor"])
     .required(FORM_VALIDATION.REQUIRED),
-  to_status: yup.string().oneOf(["1", "4", "5", "6"]).default("1"),
+  to_status: yup
+    .mixed<AssetReturnStatus>()
+    .oneOf([...ASSET_RETURN_STATUSES])
+    .default(ASSET_RETURN_STATUS.AVAILABLE),
   notes: yup.string().trim().nullable(),
 });
 

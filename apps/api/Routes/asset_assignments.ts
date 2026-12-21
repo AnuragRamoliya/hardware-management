@@ -6,6 +6,7 @@ import { decryptPayload } from '../Middleware/cryptography';
 import { validate } from '../Middleware/validator';
 import { AssetAssignmentsController } from '../Controllers/asset_assignments';
 import { routeHandler } from '../Utils/route_handler';
+import { ASSET_RETURN_STATUSES } from '@hm/shared';
 
 const router = Router();
 const controller = new AssetAssignmentsController();
@@ -35,7 +36,9 @@ router.post(
     body('asset_id').optional().isInt({ min: 1 }).toInt(),
     body().custom((value) => Boolean(value.assignment_id || value.asset_id)),
     body('return_condition').optional().isIn(['new', 'good', 'fair', 'poor']),
-    body('to_status').optional().isIn(['available', 'in_repair', 'retired', 'lost']),
+    body('to_status')
+      .optional()
+      .isIn([...ASSET_RETURN_STATUSES]),
   ]),
   routeHandler((request) => controller.returnAsset(request)),
 );
@@ -54,6 +57,10 @@ router.post(
   write,
   validate([
     body('items').isArray({ min: 1, max: 100 }),
+    body('items.*.to_status')
+      .optional()
+      .isIn([...ASSET_RETURN_STATUSES]),
+    body('items.*.return_condition').optional().isIn(['new', 'good', 'fair', 'poor']),
     body('all_or_nothing').optional().isBoolean().toBoolean(),
   ]),
   routeHandler((request) => controller.bulkAssign(request)),

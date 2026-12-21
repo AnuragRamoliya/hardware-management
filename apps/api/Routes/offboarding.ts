@@ -7,6 +7,7 @@ import { validate } from '../Middleware/validator';
 import { listValidation } from '../Utils/validations';
 import { OffboardingController } from '../Controllers/offboarding';
 import { routeHandler } from '../Utils/route_handler';
+import { ASSET_RETURN_STATUSES } from '@hm/shared';
 import { verifyDocumentRateLimiter } from '../Middleware/rate_limiter';
 
 const controller = new OffboardingController();
@@ -168,7 +169,9 @@ offboardingRouter.put(
   validate([
     body('task_id').isInt({ min: 1 }).toInt(),
     body('return_condition').optional().isIn(['new', 'good', 'fair', 'poor', 'damaged', 'missing']),
-    body('to_status').optional().isIn(['available', 'in_repair', 'retired', 'lost']),
+    body('to_status')
+      .optional()
+      .isIn([...ASSET_RETURN_STATUSES]),
     body('notes').optional().isString(),
   ]),
   routeHandler((req) => controller.receiveTask(req)),
@@ -179,7 +182,15 @@ offboardingRouter.put(
   decryptPayload,
   userAuth,
   offboardingWrite,
-  validate([body('items').isArray({ min: 1 })]),
+  validate([
+    body('items').isArray({ min: 1 }),
+    body('items.*.to_status')
+      .optional()
+      .isIn([...ASSET_RETURN_STATUSES]),
+    body('items.*.return_condition')
+      .optional()
+      .isIn(['new', 'good', 'fair', 'poor', 'damaged', 'missing']),
+  ]),
   routeHandler((req) => controller.bulkReceiveTasks(req)),
 );
 

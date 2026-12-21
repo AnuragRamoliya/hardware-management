@@ -7,6 +7,8 @@ import {
   REALTIME_ROOMS,
   NUMERIC_TO_TASK_TYPE,
   NUMERIC_TO_TASK_STATUS,
+  ASSET_RETURN_STATUS,
+  type AssetReturnStatus,
 } from '@hm/shared';
 import { AppError } from '../Config/app_error';
 import {
@@ -156,7 +158,12 @@ export class OffboardingTasksService {
   }
 
   async receive(
-    input: { task_id: number; return_condition?: string; to_status?: string; notes?: string },
+    input: {
+      task_id: number;
+      return_condition?: string;
+      to_status?: AssetReturnStatus;
+      notes?: string;
+    },
     actor: UserInfo,
   ) {
     return sequelize.transaction(async (transaction: Transaction) => {
@@ -196,7 +203,7 @@ export class OffboardingTasksService {
           {
             assignment_id: Number(assignmentId),
             return_condition: input.return_condition || 'good',
-            to_status: input.to_status || 'available',
+            to_status: input.to_status ?? ASSET_RETURN_STATUS.AVAILABLE,
             notes: input.notes || 'Received during offboarding hardware handover',
           },
           actor,
@@ -209,7 +216,7 @@ export class OffboardingTasksService {
         {
           task_status: OFFBOARDING_TASK_STATUS.COMPLETED,
           return_condition: input.return_condition || 'good',
-          to_status: input.to_status || 'available',
+          to_status: input.to_status ?? ASSET_RETURN_STATUS.AVAILABLE,
           outcome_notes: input.notes || null,
           completed_at: now,
           completed_by: actor.id,
@@ -302,7 +309,7 @@ export class OffboardingTasksService {
 
     const condition = input.condition?.toLowerCase() || 'good';
     const isDamaged = ['damaged', 'poor', 'broken', 'repair'].includes(condition);
-    const toStatus = isDamaged ? 'in_repair' : 'available';
+    const toStatus = isDamaged ? ASSET_RETURN_STATUS.IN_REPAIR : ASSET_RETURN_STATUS.AVAILABLE;
 
     const receivedTask = await this.receive(
       {
@@ -352,7 +359,7 @@ export class OffboardingTasksService {
     items: Array<{
       task_id: number;
       return_condition?: string;
-      to_status?: string;
+      to_status?: AssetReturnStatus;
       notes?: string;
     }>,
     actor: UserInfo,

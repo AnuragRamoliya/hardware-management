@@ -1,6 +1,7 @@
 import { api_methods, endPoints } from "@/api/endpoint";
 import { callApi } from "@/api/callApi";
 import type { ListQuery, Paginated } from "@/types";
+import type { AssetReturnStatus } from "@hm/shared";
 
 export interface AssetRecord {
   id: string | number;
@@ -120,7 +121,7 @@ export const assetsApi = {
     asset_id: number;
     return_condition?: string;
     notes?: string;
-    to_status?: string;
+    to_status?: AssetReturnStatus;
   }) =>
     callApi<AssignmentRecord, typeof payload>({
       url: endPoints.asset.return,
@@ -159,7 +160,7 @@ export const assetsApi = {
       asset_id: number;
       return_condition?: string;
       notes?: string;
-      to_status?: string;
+      to_status?: AssetReturnStatus;
     }>,
     all_or_nothing = true,
   ) =>
