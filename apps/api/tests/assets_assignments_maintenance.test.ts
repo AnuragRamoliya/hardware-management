@@ -3,7 +3,17 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../Config/app';
 import { env } from '../Config/env';
-import { users, user_tokens, assets, asset_assignments, activity_logs } from '../Database/Schema';
+import {
+  users,
+  user_tokens,
+  assets,
+  asset_assignments,
+  activity_logs,
+  employees,
+  asset_categories,
+  locations,
+  vendors,
+} from '../Database/Schema';
 import { hashToken } from '../Utils/encryption';
 import { STATUS, MODULES } from '../Config/constant';
 import { ASSET_STATUS } from '@hm/shared';
@@ -12,6 +22,11 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
   const app = createApp();
   let adminToken: string;
   let empToken: string;
+  let firstEmployeeId: number;
+  let secondEmployeeId: number;
+  let categoryId: number;
+  let locationId: number;
+  let vendorId: number;
 
   async function getOrCreateToken(email: string): Promise<string> {
     const user = await users.findOne({ where: { email } });
@@ -31,6 +46,31 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
   beforeAll(async () => {
     adminToken = await getOrCreateToken('admin@fixture.local');
     empToken = await getOrCreateToken('emp@fixture.local');
+    const [firstEmployee, secondEmployee] = await Promise.all([
+      employees.findOne({
+        where: { employee_code: 'FIX-EMP-001', status: STATUS.ACTIVE },
+      }),
+      employees.findOne({
+        where: { employee_code: 'FIX-EMP-002', status: STATUS.ACTIVE },
+      }),
+    ]);
+    const [category, location, vendor] = await Promise.all([
+      asset_categories.findOne({
+        where: { name: 'Fixture Laptops', status: STATUS.ACTIVE },
+      }),
+      locations.findOne({ where: { name: 'Fixture HQ', status: STATUS.ACTIVE } }),
+      vendors.findOne({
+        where: { name: 'Fixture Tech Solutions', status: STATUS.ACTIVE },
+      }),
+    ]);
+    if (!firstEmployee || !secondEmployee || !category || !location || !vendor) {
+      throw new Error('Required asset lifecycle fixtures are missing; seed the test fixture first.');
+    }
+    firstEmployeeId = Number(firstEmployee.get('id'));
+    secondEmployeeId = Number(secondEmployee.get('id'));
+    categoryId = Number(category.get('id'));
+    locationId = Number(location.get('id'));
+    vendorId = Number(vendor.get('id'));
   });
 
   const testSuffix = Date.now();
@@ -44,9 +84,9 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
         .set('token', adminToken)
         .set('plain-text', 'true')
         .send({
-          category_id: 1,
-          location_id: 1,
-          vendor_id: 1,
+          category_id: categoryId,
+          location_id: locationId,
+          vendor_id: vendorId,
           brand: 'Dell',
           model: `Precision-${testSuffix}`,
           serial_no: `SN-${testSuffix}`,
@@ -141,7 +181,7 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
         .set('plain-text', 'true')
         .send({
           asset_id: createdAssetId,
-          employee_id: 3,
+          employee_id: firstEmployeeId,
           due_return_date: '2026-12-31',
           notes: 'QA Lifecycle assignment',
         });
@@ -160,7 +200,7 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
         .set('plain-text', 'true')
         .send({
           asset_id: createdAssetId,
-          employee_id: 4,
+          employee_id: secondEmployeeId,
         });
 
       expect([400, 409, 422]).toContain(res.status);
@@ -173,7 +213,7 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
         .set('plain-text', 'true')
         .send({
           asset_id: createdAssetId,
-          to_employee_id: 4,
+          to_employee_id: secondEmployeeId,
           transfer_notes: 'Reassigned across departments',
         });
 
@@ -181,7 +221,11 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
 
       // Verify assignment history has active assignment for employee 4
       const activeAssign = await asset_assignments.findOne({
-        where: { asset_id: createdAssetId, status: STATUS.ACTIVE, employee_id: 4 },
+        where: {
+          asset_id: createdAssetId,
+          status: STATUS.ACTIVE,
+          employee_id: secondEmployeeId,
+        },
       });
       expect(activeAssign).not.toBeNull();
     });
@@ -278,12 +322,12 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
           .post('/asset/assign')
           .set('token', adminToken)
           .set('plain-text', 'true')
-          .send({ asset_id: createdAssetId, employee_id: 3 }),
+          .send({ asset_id: createdAssetId, employee_id: firstEmployeeId }),
         request(app)
           .post('/asset/assign')
           .set('token', adminToken)
           .set('plain-text', 'true')
-          .send({ asset_id: createdAssetId, employee_id: 4 }),
+          .send({ asset_id: createdAssetId, employee_id: secondEmployeeId }),
       ]);
 
       const statuses = [res1.status, res2.status];
@@ -314,7 +358,7 @@ describe('API Modules 05, 06, 07: Assets, Assignments & Maintenance Suite', () =
         .post('/asset/assign')
         .set('token', adminToken)
         .set('plain-text', 'true')
-        .send({ asset_id: createdAssetId, employee_id: 3 });
+        .send({ asset_id: createdAssetId, employee_id: firstEmployeeId });
 
       expect([400, 404, 409, 422]).toContain(assignRes.status);
     });

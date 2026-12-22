@@ -43,7 +43,8 @@ async function seedTestFixture() {
     { email: 'emp@fixture.local', first_name: 'Emp', last_name: 'Fixture', role_id: 4 },
   ];
 
-  let empUserRowId: number = 1;
+  let empUserRowId = 0;
+  let adminUserRowId = 0;
   for (const u of fixtureUsers) {
     let userRow = await users.findOne({ where: { email: u.email } });
     if (!userRow) {
@@ -67,6 +68,12 @@ async function seedTestFixture() {
     if (u.email === 'emp@fixture.local') {
       empUserRowId = Number(userRow.get('id'));
     }
+    if (u.email === 'admin@fixture.local') {
+      adminUserRowId = Number(userRow.get('id'));
+    }
+  }
+  if (!adminUserRowId || !empUserRowId) {
+    throw new Error('Required fixture users could not be resolved.');
   }
 
   // 1. Department & Designation
@@ -201,7 +208,7 @@ async function seedTestFixture() {
       asset_id: Number(asset1.get('id')),
       employee_id: emp1Id,
       assigned_at: '2024-01-20T10:00:00.000Z',
-      assigned_by: 1,
+      assigned_by: adminUserRowId,
       status: STATUS.ACTIVE,
       createdAt: now,
       updatedAt: now,
@@ -310,7 +317,7 @@ async function seedTestFixture() {
       license_id: Number(lic.get('id')),
       employee_id: emp1Id,
       assigned_at: now,
-      assigned_by: 1,
+      assigned_by: adminUserRowId,
       status: STATUS.ACTIVE,
       createdAt: now,
       updatedAt: now,
@@ -349,7 +356,7 @@ async function seedTestFixture() {
       resignation_date: '2026-11-01',
       last_working_date: '2026-11-30',
       reason: 'Relocating to another city',
-      initiated_by: 1,
+      initiated_by: adminUserRowId,
       case_status: 'open',
       status: STATUS.ACTIVE,
       createdAt: now,
@@ -412,7 +419,7 @@ async function seedTestFixture() {
     accessLog = await credential_access_logs.create({
       credential_id: Number(cred.get('id')),
       employee_id: emp1Id,
-      accessed_by: 1,
+      accessed_by: adminUserRowId,
       action: 'REVEAL',
       reason: null,
       ip_address: null,
@@ -432,7 +439,7 @@ async function seedTestFixture() {
     id: logId,
     credential_id: Number(cred.get('id')),
     employee_id: emp1Id,
-    accessed_by: 1,
+    accessed_by: adminUserRowId,
     action: 'REVEAL',
     reason: null,
     ip_address: null,

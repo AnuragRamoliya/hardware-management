@@ -12,7 +12,7 @@ import {
   activity_logs,
 } from '../Database/Schema';
 import { hashToken } from '../Utils/encryption';
-import { ASSET_RETURN_STATUSES, ASSET_RETURN_STATUS, ASSET_STATUS } from '@hm/shared';
+import { ASSET_RETURN_STATUS, ASSET_STATUS } from '@hm/shared';
 import { MODULES } from '../Config/constant';
 
 describe('Asset return destination status contract', () => {

@@ -3,6 +3,11 @@
 > **Single Source of Truth** for developers and AI agents working on the ITAM codebase.  
 > Last Verified Against Code: **November 20, 2026** (Phase 7 Final Release)
 
+> **Phase M local migration decision (December 22, 2026):** The owner selected the existing local
+> `hardware_store_v2` database as the employee and asset migration target. Phase-M comparison
+> databases and temporary Git worktrees are not part of the migration workflow. Actual migration
+> remains a separate, owner-controlled task.
+
 ---
 
 ## 1. Project Overview & Business Goals

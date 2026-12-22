@@ -116,7 +116,9 @@ describe('API Module 10: Requests Workflow Comprehensive QA Suite', () => {
           title: `QA Monitor Request ${testSuffix}`,
           reason: 'Need external 4k display for testing',
           priority: REQUEST_PRIORITY.MEDIUM,
-          needed_by_date: '2026-12-01',
+          needed_by_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+            .toISOString()
+            .slice(0, 10),
         });
 
       expect([200, 201]).toContain(res.status);

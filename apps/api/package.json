@@ -23,7 +23,7 @@
     "test:all-fixture": "tsx scripts/test_all_fixture.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "NODE_ENV=test DB_DATABASE=hardware_store_test vitest run --passWithNoTests",
+    "test": "NODE_ENV=test vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "gen:module": "node scripts/gen-module.mjs",
     "vault:generate-key": "tsx scripts/vault-generate-key.ts",
