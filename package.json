@@ -28,7 +28,7 @@
     "clean": "turbo run clean && rm -rf node_modules apps/*/node_modules apps/*/dist packages/*/node_modules packages/*/dist",
     "db:migrate": "npm run migrate --workspace=@hm/api",
     "db:create:v2": "mysql --execute=\"SOURCE scripts/db/create-v2.sql\"",
-    "db:seed": "npm run db:seed:essential --workspace=@hm/api",
+    "db:seed": "npm run seed:essential --workspace=@hm/api",
     "db:seed:essential": "npm run seed:essential --workspace=@hm/api",
     "db:seed:reference": "npm run seed:reference --workspace=@hm/api",
     "dev:seed:bulk": "npm run seed:bulk --workspace=@hm/api",

@@ -38,6 +38,66 @@
 > ready workbook. Genuine unresolved employee/asset/assignment data remains in the pending
 > workbook. Resigned employee login handling and employee own-record route guards were corrected;
 > no actual company migration or account provisioning was executed.
+>
+> **M-18.2 data correction (December 23, 2026):** Re-read `Resources.xlsx`,
+> `Employee account login Details.xlsx`, and `Hardware Data.xlsx`; the Resources checksum remains
+> `4f9ffe68cde4a8706391939c81ffd9432429081ec737cdc7045c41d355d17d68`. The source inputs contain
+> 32 current and 40 resigned employee entries, 251 current and 27 historical Resources assignments,
+> and 193 current plus 157 historical Hardware Data entries (one duplicate assignment candidate
+> removed; 627 assignments retained). The consolidated workbook contains 70 employee candidates,
+> 219 asset rows, 627 assignments, 116 quantity resources, 126 quantity allocations, and no inferred
+> opening-stock movements. All 158 existing database assets, including the existing placeholder,
+> are represented; none were deleted or changed.
+>
+> The Ready workbook has zero structural validation issues and zero database dry-run blockers.
+> This does **not** make the complete candidate execution-ready: its database dry run has 814
+> blockers (62 asset-tag, 44 employee, 9 employee-code correction, 573 assignment, and 126
+> quantity-allocation plan items) plus 1,165 structural/source issues. The Pending Review workbook
+> retains unresolved source records. Its 62 asset-tag blockers comprise 57 missing tags and 5
+> placeholder tags; the 157 distinct non-placeholder tags all match existing database assets.
+> All 158 database assets are present in the consolidated workbook, including the one existing
+> placeholder asset. Nine existing placeholder employee codes have no verified replacement;
+> employee identity, assignment dates, and quantity mappings are not inferred. The candidate has
+> 14 active employee login-create plans; no accounts were provisioned and no activation emails
+> were sent. Source credential values were excluded.
+>
+> M-18.2 used only the existing `hardware_store_v2` database for read-only comparisons. Its observed
+> baseline remained 28 employees, 158 assets, 18 assignments, 102 quantity resources, 1 quantity
+> allocation, 103 stock movements, and 1 active user. Quantity balances remained 150 total (148
+> available, 2 assigned). No database writes, executor run, or company-data migration occurred.
+> Executor rollback/idempotency integration checks and live authentication/authorization behavior
+> were not verified; the test database safety guard prevented running the migration framework test
+> against `hardware_store_v2`. Do not execute migration until the owner reviews the pending records
+> and approves a zero-blocker database dry run for the approved workbook.
+>
+> **M-19 continuation (December 23, 2026):** The current local `hardware_store_v2` was checked
+> read-only and contains 0 employees, 0 assets, and 0 asset assignments; no migration writes were
+> made in this continuation. The three source checksums match the previously verified files:
+> `Resources.xlsx` `4f9ffe68cde4a8706391939c81ffd9432429081ec737cdc7045c41d355d17d68`,
+> `Employee account login Details.xlsx` `88ef8479e2cee1df190398a5dcdabe8f5b9f162348381a773e7ad8717606b9c0`,
+> and `Hardware Data.xlsx` `ceb8732c4374649591591f1e36ab408cb255894a6bab36f23743e7a161229919`.
+> Regenerated counts: 69 employee candidates, 161 asset rows (100 unique identified tags; 57 missing
+> and 4 placeholder tags; no duplicate tag values), 627 assignments (443 current-reference and 184
+> historical-reference), 66 quantity resources, 232 quantity allocations, 1 stock movement, and
+> 636 source data issues. The candidate contains 13 verified active login-create plans; unresolved
+> identities, official-email conflicts, status conflicts, and other dependencies remain pending.
+> The login workbook contains 32 unique active and 40 unique resigned source identities (with three
+> overlapping identities); candidate statuses resolve to 29 active, 37 resigned, and 3 unknown.
+> Quantity candidates contain 256 allocated units, no recorded returns, and only one verified
+> opening-stock movement; 268 quantity-allocation issues remain pending.
+>
+> `Hardware_Migration_Ready.xlsx` contains 18 employees, 100 assets, 28 assignments, 66 quantity
+> resources, 1 stock movement, 1 quantity allocation, and 13 login plans. Structural validation
+> reports 0 issues and the database dry run plans 239 inserts with 0 blockers. The pending workbook
+> retains 51 employee rows, 61 asset rows, 599 assignments, 231 quantity allocations, and 1,413
+> issue rows (including validation findings). These checks do not authorize execution: the focused
+> Vitest suite is refused by the guard when pointed at `hardware_store_v2`; no alternate database
+> was used. Live authorization behavior and executor rollback/idempotency integration checks remain
+> unverified. A new complete backup was not produced: the local event scheduler prevents event
+> export, and routine export fails because the local MariaDB `mysql.proc` metadata is inconsistent
+> (two routines are present). The earlier mode-0600 backup predates the restored Super Admin and
+> does not include routines/events. Do not run migration until a complete protected backup and the
+> remaining authorization/integrity gates are verified and the owner approves.
 
 ---
 

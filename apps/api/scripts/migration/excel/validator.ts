@@ -1,8 +1,13 @@
 import ExcelJS from 'exceljs';
 import { MIGRATION_SCHEMA_VERSION, type ValidationIssue } from './types';
 import { SHEET_BY_NAME } from './workbook-schema';
+import { isOfficialEmployeeCode } from './assignment-normalization';
 
 const PLACEHOLDER_TAGS = new Set(['', 'no', 'n/a', 'na', '-', 'unknown']);
+
+export function isPlaceholderAssetTag(value: unknown): boolean {
+  return PLACEHOLDER_TAGS.has(text(value).trim().toLowerCase());
+}
 
 function text(value: unknown): string {
   if (value == null) return '';
@@ -34,7 +39,10 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
       }
     }
   }
-  if (!['1.0', '1.1'].includes(schemaVersion) || (schemaVersion === '1.1' && schemaVersion !== MIGRATION_SCHEMA_VERSION)) {
+  if (
+    !['1.0', '1.1'].includes(schemaVersion) ||
+    (schemaVersion === '1.1' && schemaVersion !== MIGRATION_SCHEMA_VERSION)
+  ) {
     issues.push({
       sheet: '01 Instructions',
       row: 1,
@@ -138,7 +146,10 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
             message: 'Date must be an ISO YYYY-MM-DD date.',
           });
         }
-        if (column.type === 'integer' && (!Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
+        if (
+          column.type === 'integer' &&
+          (!Number.isSafeInteger(Number(value)) || Number(value) < 0)
+        ) {
           issues.push({
             sheet: sheet.name,
             row: rowNumber,
@@ -159,7 +170,7 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
       }
       if (definition.name === '07 Assets') {
         const assetTag = text(row.asset_tag).trim();
-        if (PLACEHOLDER_TAGS.has(assetTag.toLowerCase())) {
+        if (isPlaceholderAssetTag(assetTag)) {
           issues.push({
             sheet: sheet.name,
             row: rowNumber,
@@ -169,40 +180,157 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
           });
         }
       }
+      if (
+        definition.name === '02 Employees' &&
+        row.employee_code &&
+        !isOfficialEmployeeCode(String(row.employee_code))
+      ) {
+        issues.push({
+          sheet: sheet.name,
+          row: rowNumber,
+          field: 'employee_code',
+          severity: 'BLOCKED',
+          message: 'Employee code must use a verified DTL-EMP-XXXX or DTL-INT-XXX format.',
+        });
+      }
+      if (definition.name === '15 Employee Logins') {
+        const action = String(row.login_action ?? '').toLowerCase();
+        const status = String(row.employee_status ?? '').toLowerCase();
+        if (['create', 'link'].includes(action) && !row.email) {
+          issues.push({
+            sheet: sheet.name,
+            row: rowNumber,
+            field: 'email',
+            severity: 'BLOCKED',
+            message: 'A verified company email is required to create or link an account.',
+          });
+        }
+        if (action === 'disable' && status !== 'resigned') {
+          issues.push({
+            sheet: sheet.name,
+            row: rowNumber,
+            field: 'employee_status',
+            severity: 'BLOCKED',
+            message: 'Only confirmed resigned employees can have login access disabled.',
+          });
+        }
+      }
+      if (definition.name === '11 Quantity Stock Movements') {
+        const movementType = String(row.movement_type ?? '').toLowerCase();
+        if (['full_return', 'partial_return'].includes(movementType) && !row.condition) {
+          issues.push({
+            sheet: sheet.name,
+            row: rowNumber,
+            field: 'condition',
+            severity: 'BLOCKED',
+            message: 'A verified condition is required for returned stock.',
+          });
+        }
+      }
+      if (definition.name === '12 Quantity Allocations') {
+        const returnedQuantity = Number(row.returned_quantity ?? 0);
+        if (returnedQuantity > 0 && !row.returned_date) {
+          issues.push({
+            sheet: sheet.name,
+            row: rowNumber,
+            field: 'returned_date',
+            severity: 'BLOCKED',
+            message: 'A return date is required when returned quantity is greater than zero.',
+          });
+        }
+        if (returnedQuantity > 0 && !row.return_condition) {
+          issues.push({
+            sheet: sheet.name,
+            row: rowNumber,
+            field: 'return_condition',
+            severity: 'BLOCKED',
+            message: 'A verified return condition is required for returned quantity.',
+          });
+        }
+        if (
+          returnedQuantity > Number(row.quantity ?? 0) ||
+          (returnedQuantity > 0 &&
+            row.returned_date &&
+            row.assigned_date &&
+            String(row.returned_date) < String(row.assigned_date))
+        ) {
+          issues.push({
+            sheet: sheet.name,
+            row: rowNumber,
+            field: 'returned_quantity',
+            severity: 'BLOCKED',
+            message: 'Return quantity or date is inconsistent with the allocation.',
+          });
+        }
+      }
+    }
+    if (sheet.name === '14 Data Issues') {
+      const issueIndex = headers.indexOf('issue');
+      for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
+        const values = (sheet.getRow(rowNumber).values as unknown[]).slice(1);
+        const message = issueIndex >= 0 ? text(values[issueIndex]) : '';
+        if (!message || /^no blocking validation issues$/i.test(message)) continue;
+        issues.push({
+          sheet: sheet.name,
+          row: rowNumber,
+          field: 'issue',
+          severity: 'BLOCKED',
+          message: 'Unresolved source data issue requires review.',
+        });
+      }
     }
   }
 
-  for (const sheetName of ['02 Employees', '07 Assets', '10 Quantity Resources', '09 Asset Assignments', '11 Quantity Stock Movements', '12 Quantity Allocations', '13 Employee Code Corrections', '15 Employee Logins']) {
+  for (const sheetName of [
+    '02 Employees',
+    '07 Assets',
+    '10 Quantity Resources',
+    '09 Asset Assignments',
+    '11 Quantity Stock Movements',
+    '12 Quantity Allocations',
+    '13 Employee Code Corrections',
+    '15 Employee Logins',
+  ]) {
     const sheet = workbook.worksheets.find((candidate) => candidate.name === sheetName);
     if (!sheet) continue;
     const headers = (sheet.getRow(1).values as unknown[]).slice(1).map(text);
     const referenceIndex =
-      sheetName === '02 Employees' ? 'employee_code'
-      : sheetName === '07 Assets' ? 'asset_tag'
-      : sheetName === '10 Quantity Resources' ? 'resource_code'
-      : sheetName === '09 Asset Assignments' ? 'assignment_reference'
-      : sheetName === '11 Quantity Stock Movements' ? 'movement_reference'
-      : sheetName === '12 Quantity Allocations' ? 'allocation_reference'
-      : sheetName === '15 Employee Logins' ? 'employee_code'
-      : 'correction_reference';
+      sheetName === '02 Employees'
+        ? 'employee_code'
+        : sheetName === '07 Assets'
+          ? 'asset_tag'
+          : sheetName === '10 Quantity Resources'
+            ? 'resource_code'
+            : sheetName === '09 Asset Assignments'
+              ? 'assignment_reference'
+              : sheetName === '11 Quantity Stock Movements'
+                ? 'movement_reference'
+                : sheetName === '12 Quantity Allocations'
+                  ? 'allocation_reference'
+                  : sheetName === '15 Employee Logins'
+                    ? 'employee_code'
+                    : 'correction_reference';
     const index = headers.indexOf(referenceIndex);
     if (index < 0) continue;
-    const references = new Map<string, number>();
+    const references = new Map<string, number[]>();
     for (let row = 2; row <= sheet.rowCount; row += 1) {
       const value = text((sheet.getRow(row).values as unknown[])[index + 1]);
       if (!value) continue;
-      references.set(value, (references.get(value) ?? 0) + 1);
+      const rows = references.get(value) ?? [];
+      rows.push(row);
+      references.set(value, rows);
     }
-    for (const [value, count] of references) {
-      if (count > 1) {
-        const row = 2;
-        issues.push({
-          sheet: sheetName,
-          row,
-          field: referenceIndex,
-          severity: 'BLOCKED',
-          message: 'Duplicate stable reference ' + String(value) + '.',
-        });
+    for (const [value, rows] of references) {
+      if (rows.length > 1) {
+        for (const row of rows) {
+          issues.push({
+            sheet: sheetName,
+            row,
+            field: referenceIndex,
+            severity: 'BLOCKED',
+            message: 'Duplicate stable reference ' + String(value) + '.',
+          });
+        }
       }
     }
   }

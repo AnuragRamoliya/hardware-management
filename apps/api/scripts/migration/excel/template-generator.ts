@@ -23,7 +23,10 @@ function addInstructions(workbook: ExcelJS.Workbook, synthetic: boolean) {
     ['date_format', 'YYYY-MM-DD'],
     ['employee_code', 'Company-issued code only; never use a generated replacement code'],
     ['asset_tag', 'Validated company asset identifier; placeholder tags are blocked'],
-    ['stable_references', 'Use assignment_reference, movement_reference, allocation_reference and correction_reference'],
+    [
+      'stable_references',
+      'Use assignment_reference, movement_reference, allocation_reference and correction_reference',
+    ],
   ]);
   styleHeader(sheet);
   if (synthetic) {
@@ -50,11 +53,50 @@ export async function generateTemplate(outputPath: string, synthetic = false) {
     };
     if (synthetic) {
       if (definition.name === '02 Employees') {
-        sheet.addRow(['EMP-EXAMPLE-0001', 'Example', 'Employee', 'employee@example.local', '', 'Example Department', 'Example Designation', 'Example Location', '', '2026-01-01', 'active', '', 'Synthetic only']);
+        sheet.addRow([
+          'EMP-EXAMPLE-0001',
+          'Example',
+          'Employee',
+          'employee@example.local',
+          '',
+          'Example Department',
+          'Example Designation',
+          'Example Location',
+          '',
+          '2026-01-01',
+          'active',
+          '',
+          'Synthetic only',
+        ]);
       } else if (definition.name === '07 Assets') {
-        sheet.addRow(['AST-EXAMPLE-0001', 'Example Laptop', 'Laptop', 'Example Brand', 'Example Model', 'SN-EXAMPLE', 'Example Location', '2026-01-01', '2027-01-01', 'good', 'available', '', '{}', 'Synthetic only']);
+        sheet.addRow([
+          'AST-EXAMPLE-0001',
+          'Example Laptop',
+          'Laptop',
+          'Example Brand',
+          'Example Model',
+          'SN-EXAMPLE',
+          'Example Location',
+          '2026-01-01',
+          '2027-01-01',
+          'good',
+          'available',
+          '',
+          '{}',
+          'Synthetic only',
+        ]);
       } else if (definition.name === '10 Quantity Resources') {
-        sheet.addRow(['RES-EXAMPLE-001', 'Example Cable', 'Cables & Connectors', 'Example Location', 'piece', '', '', 'good', 'Synthetic only']);
+        sheet.addRow([
+          'RES-EXAMPLE-001',
+          'Example Cable',
+          'Cables & Connectors',
+          'Example Location',
+          'piece',
+          '',
+          '',
+          'good',
+          'Synthetic only',
+        ]);
       }
     }
   }
@@ -86,10 +128,25 @@ export async function generateCurrentWorkbook(outputPath: string) {
   const employeeSheet = workbook.getWorksheet('02 Employees');
   for (const row of employeeRows as any[]) {
     employeeSheet?.addRow([
-      row.employee_code, row.first_name, row.last_name, row.email, row.phone ?? '',
-      row.department ?? '', row.designation ?? '', row.location ?? '', '',
-      row.join_date ?? '', row.employment_status === 1 ? 'active' : row.employment_status === 2 ? 'notice' : row.employment_status === 3 ? 'resigned' : 'exited',
-      row.last_working_date ?? '', '',
+      row.employee_code,
+      row.first_name,
+      row.last_name,
+      row.email,
+      row.phone ?? '',
+      row.department ?? '',
+      row.designation ?? '',
+      row.location ?? '',
+      '',
+      row.join_date ?? '',
+      row.employment_status === 1
+        ? 'active'
+        : row.employment_status === 2
+          ? 'notice'
+          : row.employment_status === 3
+            ? 'resigned'
+            : 'exited',
+      row.last_working_date ?? '',
+      '',
     ]);
   }
   const [assetRows] = await sequelize.query(
@@ -109,9 +166,19 @@ export async function generateCurrentWorkbook(outputPath: string) {
     else if (row.asset_status === 5) status = 'retired';
     else if (row.asset_status === 6) status = 'lost';
     assetSheet?.addRow([
-      row.asset_tag, '', row.category ?? '', row.brand ?? '', row.model ?? '',
-      row.serial_no ?? '', row.location ?? '', row.purchase_date ?? '',
-      row.warranty_end ?? '', row.condition ?? 'good', status, '', JSON.stringify(row.specs ?? {}),
+      row.asset_tag,
+      '',
+      row.category ?? '',
+      row.brand ?? '',
+      row.model ?? '',
+      row.serial_no ?? '',
+      row.location ?? '',
+      row.purchase_date ?? '',
+      row.warranty_end ?? '',
+      row.condition ?? 'good',
+      status,
+      '',
+      JSON.stringify(row.specs ?? {}),
       '',
     ]);
   }
@@ -160,7 +227,7 @@ export async function generateCurrentWorkbook(outputPath: string) {
     ]);
   }
   const [allocationRows] = await sequelize.query(
-    `SELECT qa.id,e.employee_code,q.code,qa.quantity,qa.assigned_at,qa.returned_quantity,qa.returned_at,qa.note
+    `SELECT qa.id,e.employee_code,q.code,qa.quantity,qa.assigned_at,qa.returned_quantity,qa.returned_at,qa.return_condition,qa.note
      FROM quantity_resource_allocations qa
      JOIN employees e ON e.id=qa.employee_id
      JOIN quantity_resource_items q ON q.id=qa.resource_id
@@ -176,6 +243,7 @@ export async function generateCurrentWorkbook(outputPath: string) {
       row.assigned_at ? new Date(row.assigned_at).toISOString().slice(0, 10) : '',
       row.returned_quantity ?? 0,
       row.returned_at ? new Date(row.returned_at).toISOString().slice(0, 10) : '',
+      row.return_condition ?? '',
       row.note ?? '',
     ]);
   }
@@ -187,12 +255,17 @@ export async function generateCurrentWorkbook(outputPath: string) {
   );
   const movementSheet = workbook.getWorksheet('11 Quantity Stock Movements');
   for (const row of movementRows as any[]) {
+    const note = String(row.note ?? '');
+    const condition = ['new', 'good', 'fair', 'poor'].find((value) =>
+      note.toLowerCase().startsWith(value),
+    );
     movementSheet?.addRow([
       `movement-${row.id}`,
       row.code,
       row.movement_type,
       row.quantity,
       row.createdAt ? new Date(row.createdAt).toISOString().slice(0, 10) : '',
+      condition ?? '',
       '',
       row.note ?? '',
     ]);

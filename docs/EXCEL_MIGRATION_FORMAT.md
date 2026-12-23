@@ -23,16 +23,21 @@ tools must use the exact sheet names and column names in this document.
 
 ### 01 Instructions
 
-Contains `schema_version` and migration guidance. The parser requires version `1.0`.
+Contains `schema_version` and migration guidance. The current schema is `1.1`; version `1.0`
+workbooks remain supported.
 
 ### 02 Employees
 
-Required: `employee_code`, `first_name`, `last_name`, `email`.
+Required: `employee_code`, `first_name`, `last_name`.
 
-Optional: `phone`, `department`, `designation`, `location`, `manager_employee_code`,
+Optional: `email`, `phone`, `department`, `designation`, `location`, `manager_employee_code`,
 `joining_date`, `employment_status`, `exit_date`, `remarks`.
 
 Employment status values: `active`, `notice`, `resigned`, `exited`.
+For legacy historical records, email may be blank. A missing email must not prevent preserving
+an employee or historical assignment; it does prevent login provisioning. Accept only verified
+company employee codes (for this migration, `DTL-EMP-XXXX` or `DTL-INT-XXX`). Never generate a
+replacement employee code or merge people based only on similar names.
 
 ### 03 Departments
 
@@ -101,23 +106,26 @@ additional physical stock merely because it has employee allocations.
 
 Required: `movement_reference`, `resource_code`, `movement_type`, `quantity`.
 
-Optional: `movement_date`, `location`, `remarks`.
+Optional: `movement_date`, `condition`, `location`, `remarks`.
 
 Movement values: `opening`, `allocate`, `partial_return`, `full_return`, `adjustment`,
 `damage`, `lost`.
 
-Quantities must be non-negative integers. Allocation operations must prevent negative
-stock and over-allocation.
+Condition values are `new`, `good`, `fair`, or `poor`; provide a verified condition for
+returns. Quantities must be positive integers. Opening movements add verified starting stock;
+allocations, damage, loss, and returns update available/assigned/damaged/lost balances and
+must not overdraw them.
 
 ### 12 Quantity Allocations
 
 Required: `allocation_reference`, `employee_code`, `resource_code`, `quantity`,
 `assigned_date`.
 
-Optional: `returned_quantity`, `returned_date`, `remarks`.
+Optional: `returned_quantity`, `returned_date`, `return_condition`, `remarks`.
 
-Allocated quantities must be positive integers. Returned quantities cannot exceed
-allocated quantity.
+Allocated quantities must be positive integers. Returned quantities cannot exceed allocated
+quantity. A nonzero return requires a verified return date and condition; returned quantity
+reduces assigned stock and increases available or damaged stock according to that condition.
 
 ### 13 Employee Code Corrections
 
@@ -133,9 +141,13 @@ employee. Corrections preserve employee primary IDs and user relationships.
 
 Required: `issue_reference`, `source_sheet`, `entity_type`, `issue`.
 
-Optional: `source_row`, `owner_decision`, `corrected_value`.
+Optional: `source_row`, `owner_decision`, `corrected_value`, `source_column_group`.
 
-Use this sheet to preserve unresolved records for owner review.
+Use this sheet to preserve unresolved records for owner review. Any unresolved issue blocks
+execution of that record and its dependent operations; do not make a workbook appear ready by
+dropping blocked source records. Keep the source sheet, row, and hardware column group where
+available. For two-group assignment sheets, `source_column_group` is the group number from the
+source row (1 or 2); the assignment reference and remarks also retain the source group.
 
 ### 15 Employee Logins
 
@@ -148,7 +160,9 @@ Employee status values: `active`, `resigned`, `unknown`.
 Login action values: `create`, `link`, `disable`, `hold`.
 
 No password column is supported. Account creation uses secure random setup credentials
-and no activation email is sent by migration. Resigned employees must use `disable`.
+and no activation email is sent by migration. Resigned employees must use `disable`. Do not
+copy password or other credential values from source workbooks. Hold unresolved employee identity,
+official email, or employment status rather than provisioning an account.
 
 ## CLI
 
@@ -158,14 +172,22 @@ npm run migration:excel:example -- --output=PATH
 npm run migration:excel:current -- --output=PATH
 npm run migration:excel:validate -- --file=PATH
 npm run migration:excel:dry-run -- --file=PATH --output=PATH
+npm run migration:excel:split-review -- --file=PATH --ready=PATH --pending=PATH
 npm run migration:excel:execute -- --file=PATH
 npm run migration:excel:reconcile -- --file=PATH
 ```
 
 `execute` and database-based modes require the effective database to be
-`hardware_store_v2`. `execute` creates a transactional migration batch and
-does not create login accounts or notifications unless separately implemented
-and authorized.
+`hardware_store_v2`. `execute` creates a transactional migration batch and can create, link, or
+disable user accounts according to the `15 Employee Logins` sheet. This does not send activation
+emails. New accounts receive a random password hash; the existing forgot-password, OTP verification,
+and reset-password routes provide the password setup path. Do not execute until both structural
+validation and the database dry run report zero blockers for the approved Ready workbook, required
+backup and integrity checks are complete, and the owner has approved the migration.
+
+Quantity allocations are not evidence of opening stock. Add opening movements only from verified
+inventory counts; do not infer stock dates, quantities, returns, or balances from employee
+assignment records. Historical returned assignments require verified assignment and return dates.
 
 ## Synthetic example
 

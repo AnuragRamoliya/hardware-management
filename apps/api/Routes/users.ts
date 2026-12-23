@@ -112,6 +112,7 @@ router.post(
   decryptPayload,
   userAuth,
   userWrite,
+  roleWrite,
   validate([param('id').isInt({ min: 1 })]),
   controller.unlock.bind(controller),
 );
