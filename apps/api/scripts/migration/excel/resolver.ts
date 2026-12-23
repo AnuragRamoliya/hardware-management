@@ -1,4 +1,5 @@
 import { sequelize } from '../../../Config/database';
+import { normalizeAssetIdentifier } from './assignment-normalization';
 
 export type ResolvedRecord = {
   id: number | null;
@@ -38,13 +39,31 @@ export async function resolveAsset(assetTag: string): Promise<ResolvedRecord> {
 }
 
 export async function resolveAlias(assetTagOrAlias: string): Promise<ResolvedRecord> {
-  const normalized = assetTagOrAlias.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const assetTag = assetTagOrAlias.trim();
   const [canonical] = await sequelize.query(
-    'SELECT id FROM assets WHERE LOWER(REPLACE(REPLACE(asset_tag, "-", ""), " ", ""))=? AND status<>2 LIMIT 2',
+    'SELECT id FROM assets WHERE asset_tag=? AND status<>2 LIMIT 2',
+    { replacements: [assetTag] },
+  );
+  if ((canonical as any[]).length)
+    return {
+      id: (canonical as any[]).length === 1 ? Number((canonical as any[])[0].id) : null,
+      matches: (canonical as any[]).length,
+    };
+  const normalized = normalizeAssetIdentifier(assetTag);
+  if (!normalized) return { id: null, matches: 0 };
+  const [normalizedCanonical] = await sequelize.query(
+    `SELECT id FROM assets
+     WHERE REGEXP_REPLACE(LOWER(asset_tag),'[^a-z0-9]','')=? AND status<>2 LIMIT 2`,
     { replacements: [normalized] },
   );
-  if ((canonical as any[]).length === 1)
-    return { id: Number((canonical as any[])[0].id), matches: 1 };
+  if ((normalizedCanonical as any[]).length)
+    return {
+      id:
+        (normalizedCanonical as any[]).length === 1
+          ? Number((normalizedCanonical as any[])[0].id)
+          : null,
+      matches: (normalizedCanonical as any[]).length,
+    };
   const [aliases] = await sequelize.query(
     'SELECT asset_id FROM legacy_asset_aliases WHERE normalized_alias=? AND status<>2 LIMIT 2',
     { replacements: [normalized] },

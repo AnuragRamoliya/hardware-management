@@ -23,6 +23,34 @@ function duplicateKeys(values: string[]): Set<string> {
   return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([key]) => key));
 }
 
+const EXECUTION_ORDER: Readonly<Record<string, number>> = {
+  departments: 0,
+  designations: 0,
+  locations: 0,
+  asset_categories: 0,
+  employee_correction: 1,
+  employee: 2,
+  employee_login: 3,
+  asset: 4,
+  asset_alias: 5,
+  quantity: 6,
+  stock_movement: 7,
+  assignment: 8,
+  quantity_allocation: 9,
+};
+
+export function orderMigrationPlanForExecution(plan: MigrationPlanItem[]): MigrationPlanItem[] {
+  return plan
+    .map((item, index) => ({ item, index }))
+    .sort(
+      (left, right) =>
+        (EXECUTION_ORDER[left.item.entityType] ?? Number.MAX_SAFE_INTEGER) -
+          (EXECUTION_ORDER[right.item.entityType] ?? Number.MAX_SAFE_INTEGER) ||
+        left.index - right.index,
+    )
+    .map(({ item }) => item);
+}
+
 export async function buildMigrationPlan(
   workbook: MigrationWorkbook,
 ): Promise<MigrationPlanItem[]> {

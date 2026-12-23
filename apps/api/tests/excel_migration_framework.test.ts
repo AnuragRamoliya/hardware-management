@@ -7,11 +7,20 @@ import { generateTemplate } from '../scripts/migration/excel/template-generator'
 import { isPlaceholderAssetTag, validateWorkbook } from '../scripts/migration/excel/validator';
 import { readMigrationWorkbook } from '../scripts/migration/excel/workbook-reader';
 import { applyQuantityMovement } from '../scripts/migration/excel/quantity-stock';
+import { orderMigrationPlanForExecution } from '../scripts/migration/excel/planner';
+import {
+  buildOwnerDecisionSummary,
+  isHeldLoginAction,
+} from '../scripts/migration/excel/review-generator';
 import {
   isOfficialEmployeeCode,
+  normalizeAssetInventoryStatus,
+  normalizeAssetIdentifier,
   normalizeAssignmentStatus,
   normalizeEmployeeCode,
+  uniqueEmailForEmployeeCode,
 } from '../scripts/migration/excel/assignment-normalization';
+import type { MigrationPlanItem } from '../scripts/migration/excel/types';
 
 describe('Standard Excel migration framework', () => {
   it('keeps historical assignments returned and rejects unknown statuses', () => {
@@ -33,6 +42,108 @@ describe('Standard Excel migration framework', () => {
     expect(normalizeEmployeeCode('DTL-INT-13')).toBe('DTL-INT-013');
     expect(normalizeEmployeeCode('DTL-EMP-10000')).toBeNull();
     expect(normalizeEmployeeCode('HR-EMP-0041')).toBeNull();
+  });
+
+  it('normalizes asset identifiers consistently across punctuation', () => {
+    expect(normalizeAssetIdentifier(' Asset_A.B-01 ')).toBe('assetab01');
+  });
+
+  it('resolves a verified login email only when the company code has one candidate', () => {
+    const candidates = new Map([
+      ['DTL-EMP-0001', new Set(['employee@example.local'])],
+      ['DTL-EMP-0002', new Set(['first@example.local', 'second@example.local'])],
+    ]);
+
+    expect(uniqueEmailForEmployeeCode('dtl-emp-1', candidates)).toBe('employee@example.local');
+    expect(uniqueEmailForEmployeeCode('DTL-EMP-0002', candidates)).toBeNull();
+    expect(uniqueEmailForEmployeeCode('HR-EMP-0001', candidates)).toBeNull();
+  });
+
+  it('recognizes held login plans for pending review', () => {
+    expect(isHeldLoginAction(' hold ')).toBe(true);
+    expect(isHeldLoginAction('create')).toBe(false);
+  });
+
+  it('maps display failures to repair and keeps missing asset status unresolved', () => {
+    expect(normalizeAssetInventoryStatus('Display not working')).toEqual({
+      condition: 'poor',
+      assetStatus: 'in_repair',
+      supported: true,
+    });
+    expect(normalizeAssetInventoryStatus('')).toEqual({
+      condition: '',
+      assetStatus: '',
+      supported: false,
+    });
+  });
+
+  it('orders migration inserts before their same-batch dependents', () => {
+    const planItem = (
+      sheet: MigrationPlanItem['sheet'],
+      entityType: string,
+      sourceRow: number,
+    ): MigrationPlanItem => ({
+      sheet,
+      sourceRow,
+      entityType,
+      businessReference: `${entityType}-${sourceRow}`,
+      action: 'INSERT',
+      existingId: null,
+      normalizedRecord: {},
+      validationStatus: 'READY',
+    });
+    const items: MigrationPlanItem[] = [
+      planItem('12 Quantity Allocations', 'quantity_allocation', 2),
+      planItem('11 Quantity Stock Movements', 'stock_movement', 3),
+      planItem('10 Quantity Resources', 'quantity', 4),
+      planItem('09 Asset Assignments', 'assignment', 5),
+      planItem('08 Asset Aliases', 'asset_alias', 6),
+      planItem('07 Assets', 'asset', 7),
+      planItem('15 Employee Logins', 'employee_login', 8),
+      planItem('02 Employees', 'employee', 9),
+      planItem('06 Asset Categories', 'asset_categories', 10),
+    ];
+
+    expect(orderMigrationPlanForExecution(items).map((item) => item.entityType)).toEqual([
+      'asset_categories',
+      'employee',
+      'employee_login',
+      'asset',
+      'asset_alias',
+      'assignment',
+      'quantity',
+      'stock_movement',
+      'quantity_allocation',
+    ]);
+  });
+
+  it('groups dependent pending assignments and allocations by asset and resource', () => {
+    const workbook = new ExcelJS.Workbook();
+    const assets = workbook.addWorksheet('07 Assets');
+    assets.addRow(['asset_tag', 'specifications']);
+    assets.addRow(['ASSET-001', JSON.stringify({ source_sheet: 'Screens', source_row: 9 })]);
+    const assignments = workbook.addWorksheet('09 Asset Assignments');
+    assignments.addRow(['employee_code', 'asset_tag', 'remarks']);
+    assignments.addRow(['DTL-EMP-0001', 'ASSET-001', 'Source Hardware row 4 group 1']);
+    assignments.addRow(['DTL-EMP-0002', 'ASSET-001', 'Source Hardware row 5 group 1']);
+    const allocations = workbook.addWorksheet('12 Quantity Allocations');
+    allocations.addRow(['employee_code', 'resource_code', 'remarks']);
+    allocations.addRow(['DTL-EMP-0001', 'RES-001', 'Source Mouse row 4']);
+    allocations.addRow(['DTL-EMP-0002', 'RES-001', 'Source Mouse row 5']);
+
+    const summary = buildOwnerDecisionSummary(workbook);
+
+    expect(
+      summary.find(
+        (group) => group.entityType === 'asset' && group.businessReference === 'ASSET-001',
+      )?.assignmentRecords,
+    ).toBe(2);
+    expect(
+      summary.find(
+        (group) =>
+          group.entityType === 'quantity resource' && group.businessReference === 'RES-001',
+      )?.allocationRecords,
+    ).toBe(2);
   });
 
   it('updates quantity balances for stock movements and rejects overdraws', () => {
@@ -174,5 +285,50 @@ describe('Standard Excel migration framework', () => {
     await workbook.xlsx.writeFile(file);
     const issues = await validateWorkbook(file);
     expect(issues).toEqual([]);
+  });
+
+  it('blocks an asset row linked to an unresolved source-data issue', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-excel-asset-issue-'));
+    const file = path.join(directory, 'asset-issue.xlsx');
+    await generateTemplate(path.join(directory, 'base.xlsx'), false);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(path.join(directory, 'base.xlsx'));
+    workbook
+      .getWorksheet('07 Assets')
+      ?.addRow([
+        'ASSET-001',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        JSON.stringify({ source_sheet: 'Screens', source_row: 9 }),
+      ]);
+    workbook
+      .getWorksheet('14 Data Issues')
+      ?.addRow([
+        'asset-status-Screens-9',
+        'Screens',
+        9,
+        'asset_status',
+        'Source asset status is missing',
+        'Confirm asset condition and allocation status',
+        '',
+        '',
+      ]);
+    await workbook.xlsx.writeFile(file);
+
+    const issues = await validateWorkbook(file);
+    expect(
+      issues.some(
+        (issue) => issue.sheet === '07 Assets' && issue.row === 2 && issue.severity === 'BLOCKED',
+      ),
+    ).toBe(true);
   });
 });

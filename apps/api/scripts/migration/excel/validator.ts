@@ -266,10 +266,49 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
     }
     if (sheet.name === '14 Data Issues') {
       const issueIndex = headers.indexOf('issue');
+      const sourceSheetIndex = headers.indexOf('source_sheet');
+      const sourceRowIndex = headers.indexOf('source_row');
+      const entityTypeIndex = headers.indexOf('entity_type');
+      const assets = workbook.getWorksheet('07 Assets');
+      const assetHeaders = (assets?.getRow(1).values as unknown[] | undefined)?.slice(1).map(text);
+      const specificationsIndex = assetHeaders?.indexOf('specifications') ?? -1;
       for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
         const values = (sheet.getRow(rowNumber).values as unknown[]).slice(1);
         const message = issueIndex >= 0 ? text(values[issueIndex]) : '';
         if (!message || /^no blocking validation issues$/i.test(message)) continue;
+        const entityType = text(values[entityTypeIndex]);
+        const sourceName = text(values[sourceSheetIndex]);
+        const sourceRow = Number(text(values[sourceRowIndex]));
+        if (
+          assets &&
+          ['asset', 'asset_status'].includes(entityType) &&
+          sourceName &&
+          Number.isInteger(sourceRow) &&
+          sourceRow > 0 &&
+          specificationsIndex >= 0
+        ) {
+          let matched = false;
+          for (let assetRow = 2; assetRow <= assets.rowCount; assetRow += 1) {
+            const assetValues = (assets.getRow(assetRow).values as unknown[]).slice(1);
+            let source: { source_sheet?: unknown; source_row?: unknown } = {};
+            try {
+              source = JSON.parse(text(assetValues[specificationsIndex]) || '{}') as typeof source;
+            } catch {
+              continue;
+            }
+            if (source.source_sheet === sourceName && Number(source.source_row) === sourceRow) {
+              issues.push({
+                sheet: '07 Assets',
+                row: assetRow,
+                field: 'asset_status',
+                severity: 'BLOCKED',
+                message: `Unresolved source data issue: ${message}`,
+              });
+              matched = true;
+            }
+          }
+          if (matched) continue;
+        }
         issues.push({
           sheet: sheet.name,
           row: rowNumber,

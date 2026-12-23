@@ -207,6 +207,7 @@ router.post(
   decryptPayload,
   userAuth,
   userOptions,
+  roleRead,
   validate(optionsValidation),
   controller.options.bind(controller),
 );

@@ -7,8 +7,10 @@ import { sequelize } from '../../../Config/database';
 import { generateTemplate } from './template-generator';
 import {
   isOfficialEmployeeCode,
+  normalizeAssetInventoryStatus,
   normalizeAssignmentStatus,
   normalizeEmployeeCode,
+  uniqueEmailForEmployeeCode,
 } from './assignment-normalization';
 
 function argument(name: string): string | null {
@@ -35,6 +37,10 @@ function normalizeName(value: string): string {
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function employeeIdentityKey(employeeCode: string, name: string): string {
+  return employeeCode ? `code:${employeeCode.toUpperCase()}` : `name:${normalizeName(name)}`;
 }
 
 function isMeaningfulDescriptor(value: string): boolean {
@@ -178,16 +184,27 @@ async function main() {
   const seenEmployees = new Set<string>();
   const emailCandidates = new Map<string, Set<string>>();
   const emailConflicts = new Set<string>();
+  const emailCandidatesByCode = new Map<string, Set<string>>();
+  const emailConflictsByCode = new Set<string>();
   const employeeCodeCandidatesByEmail = new Map<string, Set<string>>();
   const activeSheet = loginBook.worksheets.find((sheet) => sheet.name === 'DTL Emp Details');
   const resignedSheet = loginBook.worksheets.find((sheet) => sheet.name === 'Resign Emp Details');
-  const addEmailCandidate = (name: string, email: string) => {
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+  const addEmailCandidate = (name: string, email: string, employeeCode = '') => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    const normalizedEmail = email.toLowerCase();
+    const code = normalizeEmployeeCode(employeeCode);
+    if (code) {
+      const codeCandidates = emailCandidatesByCode.get(code) ?? new Set<string>();
+      codeCandidates.add(normalizedEmail);
+      emailCandidatesByCode.set(code, codeCandidates);
+      if (codeCandidates.size > 1) emailConflictsByCode.add(code);
+    }
+    if (!name) return;
     const key = normalizeName(name);
-    const candidates = emailCandidates.get(key) ?? new Set<string>();
-    candidates.add(email.toLowerCase());
-    emailCandidates.set(key, candidates);
-    if (candidates.size > 1) emailConflicts.add(key);
+    const nameCandidates = emailCandidates.get(key) ?? new Set<string>();
+    nameCandidates.add(normalizedEmail);
+    emailCandidates.set(key, nameCandidates);
+    if (nameCandidates.size > 1) emailConflicts.add(key);
   };
   const addSourceEmployeeCode = (
     name: string,
@@ -268,7 +285,7 @@ async function main() {
       addSourceEmployeeCode(name, code, activeSheet.name, rowNumber);
       for (const column of emailColumns) {
         const email = text(row.getCell(column).value).toLowerCase();
-        addEmailCandidate(name, email);
+        addEmailCandidate(name, email, code);
         addCodeForEmail(email, code);
       }
     }
@@ -316,6 +333,11 @@ async function main() {
     const candidates = employeeCodeCandidatesByEmail.get(email.toLowerCase());
     return candidates?.size === 1 ? ([...candidates][0] ?? '') : '';
   };
+  const sourceEmailForCode = (employeeCode: string): string => {
+    const code = normalizeEmployeeCode(employeeCode);
+    if (!code || emailConflictsByCode.has(code)) return '';
+    return uniqueEmailForEmployeeCode(code, emailCandidatesByCode) ?? '';
+  };
   const sourceEmploymentStatuses = new Map<string, Set<'active' | 'resigned'>>();
   const sourceEmploymentStatusesByName = new Map<string, Set<'active' | 'resigned'>>();
   const addEmploymentStatus = (name: string, code: string, status: 'active' | 'resigned') => {
@@ -347,8 +369,8 @@ async function main() {
         const name = text(row.getCell(nameColumn).value);
         if (!name || /^name$/i.test(name)) continue;
         const code =
-          sourceCodeForName(name) ||
           normalizeEmployeeCode(text(row.getCell(codeColumn).value)) ||
+          sourceCodeForName(name) ||
           '';
         addEmploymentStatus(name, code, 'active');
       }
@@ -458,7 +480,7 @@ async function main() {
       '',
       '',
     ]);
-    seenEmployees.add(normalizeName(name));
+    seenEmployees.add(employeeIdentityKey(sourceCode || dbCode, name));
   }
 
   if (activeSheet) {
@@ -470,7 +492,7 @@ async function main() {
       const name = nameIndex >= 0 ? text(row.getCell(nameIndex + 1).value) : '';
       const sourceCode = codeIndex >= 0 ? text(row.getCell(codeIndex + 1).value) : '';
       if (!name || /^name$/i.test(name)) continue;
-      const verifiedCode = sourceCodeForName(name) || normalizeEmployeeCode(sourceCode) || '';
+      const verifiedCode = normalizeEmployeeCode(sourceCode) || sourceCodeForName(name) || '';
       if (
         !sourceCodeForName(name) &&
         isOfficialEmployeeCode(verifiedCode) &&
@@ -479,9 +501,10 @@ async function main() {
         codeByName.set(normalizeName(name), verifiedCode.toUpperCase());
       }
       const nameKey = normalizeName(name);
+      const identityKey = employeeIdentityKey(verifiedCode, name);
       const sourceStatuses = sourceEmploymentStatusesByName.get(nameKey);
       if (!verifiedCode) {
-        if (!seenEmployees.has(nameKey)) {
+        if (!seenEmployees.has(identityKey)) {
           const nameParts = name.split(/\s+/);
           employeeSheet?.addRow([
             '',
@@ -507,11 +530,11 @@ async function main() {
             'Provide the verified company-issued DTL-EMP-XXXX or DTL-INT-XXX code',
             '',
           ]);
-          seenEmployees.add(nameKey);
+          seenEmployees.add(identityKey);
         }
         continue;
       }
-      if (!seenEmployees.has(normalizeName(name))) {
+      if (!seenEmployees.has(identityKey)) {
         const nameParts = name.split(/\s+/);
         const employmentConflict =
           sourceStatuses?.size === 2 || (sourceEmploymentStatuses.get(verifiedCode)?.size ?? 0) > 1;
@@ -531,7 +554,7 @@ async function main() {
           `Source ${activeSheet.name} row ${rowNumber}`,
         ]);
       }
-      seenEmployees.add(normalizeName(name));
+      seenEmployees.add(identityKey);
     }
   }
 
@@ -556,23 +579,26 @@ async function main() {
       const name = nameIndex >= 0 ? text(row.getCell(nameIndex + 1).value) : '';
       if (!name || /^name$/i.test(name)) continue;
       const sourceCode = codeIndex >= 0 ? text(row.getCell(codeIndex + 1).value) : '';
-      const employeeCode =
-        sourceCodeForName(name) ||
-        (isOfficialEmployeeCode(sourceCode) ? sourceCode.toUpperCase() : '');
-      const email = emailMap.get(normalizeName(name));
+      const employeeCode = normalizeEmployeeCode(sourceCode) || sourceCodeForName(name) || '';
+      const nameKey = normalizeName(name);
+      const codeEmail = sourceEmailForCode(employeeCode);
+      const nameEmail = emailMap.get(nameKey) ?? '';
+      const conflictingEmail =
+        emailConflictsByCode.has(employeeCode) ||
+        (codeEmail ? Boolean(nameEmail && codeEmail !== nameEmail) : emailConflicts.has(nameKey));
+      const email = codeEmail || nameEmail;
       const employmentConflict =
-        sourceEmploymentStatusesByName.get(normalizeName(name))?.size === 2 ||
+        sourceEmploymentStatusesByName.get(nameKey)?.size === 2 ||
         (employeeCode && (sourceEmploymentStatuses.get(employeeCode)?.size ?? 0) > 1);
       if (!employeeCode) continue;
       const codeConflict = ambiguousEmployeeCodes.has(employeeCode.toUpperCase());
-      if (!email || emailConflicts.has(normalizeName(name)) || employmentConflict || codeConflict) {
-        const nameKey = normalizeName(name);
+      if (!email || conflictingEmail || employmentConflict || codeConflict) {
         if (!reportedLoginIssues.has(nameKey)) {
           const reason = codeConflict
             ? 'Company employee code maps to multiple distinct identities; login provisioning held'
             : employmentConflict
               ? 'Employee appears in both active and resigned source sections; login provisioning held'
-              : emailConflicts.has(nameKey)
+              : conflictingEmail
                 ? 'Conflicting company email sources; login provisioning held'
                 : 'Verified company email missing; login provisioning held';
           issueSheet?.addRow([
@@ -615,7 +641,8 @@ async function main() {
       const employeeCode = sourceCodeForName(name);
       const email = emailMap.get(normalizeName(name));
       const nameKey = normalizeName(name);
-      const alreadyRepresented = seenEmployees.has(nameKey);
+      const identityKey = employeeIdentityKey(employeeCode, name);
+      const alreadyRepresented = seenEmployees.has(identityKey);
       const sourceStatuses = sourceEmploymentStatusesByName.get(nameKey);
       if (!alreadyRepresented) {
         employeeSheet?.addRow([
@@ -634,7 +661,7 @@ async function main() {
           `Source ${resignedSheet.name} row ${rowNumber}`,
         ]);
       }
-      seenEmployees.add(nameKey);
+      seenEmployees.add(identityKey);
       const employmentConflict =
         sourceStatuses?.size === 2 ||
         (employeeCode && (sourceEmploymentStatuses.get(employeeCode)?.size ?? 0) > 1);
@@ -678,6 +705,106 @@ async function main() {
         ]);
         reportedResignedIssues.add(nameKey);
       }
+    }
+  }
+
+  const employeeHeaders = (employeeSheet?.getRow(1).values as unknown[] | undefined)
+    ?.slice(1)
+    .map(text);
+  const employeeIndex = (name: string) => employeeHeaders?.indexOf(name) ?? -1;
+  const loginRowsByCode = new Set(loginCandidates.keys());
+  if (employeeSheet && employeeHeaders) {
+    for (let rowNumber = 2; rowNumber <= employeeSheet.rowCount; rowNumber += 1) {
+      const row = employeeSheet.getRow(rowNumber);
+      const code = text(row.getCell(employeeIndex('employee_code') + 1).value);
+      const employeeCode = normalizeEmployeeCode(code);
+      const employmentStatus = text(
+        row.getCell(employeeIndex('employment_status') + 1).value,
+      ).toLowerCase();
+      if (
+        !employeeCode ||
+        !['active', 'unknown'].includes(employmentStatus) ||
+        loginRowsByCode.has(employeeCode)
+      )
+        continue;
+      const firstName = text(row.getCell(employeeIndex('first_name') + 1).value);
+      const lastName = text(row.getCell(employeeIndex('last_name') + 1).value);
+      const employeeName = `${firstName} ${lastName}`.trim();
+      const nameKey = normalizeName(employeeName);
+      const codeEmail = sourceEmailForCode(employeeCode);
+      const nameEmail = emailMap.get(nameKey) ?? '';
+      const conflictingEmail =
+        emailConflictsByCode.has(employeeCode) ||
+        (codeEmail ? Boolean(nameEmail && codeEmail !== nameEmail) : emailConflicts.has(nameKey));
+      const sourceStatuses = sourceEmploymentStatuses.get(employeeCode);
+      const sourceStatusConflict = sourceStatuses?.size === 2;
+      const identityConflict =
+        ambiguousLoginCodes.has(employeeCode) || ambiguousEmployeeCodes.has(employeeCode);
+      if (identityConflict) {
+        const reason =
+          'Company employee code maps to multiple distinct identities; login provisioning held';
+        loginCandidates.set(employeeCode, {
+          employeeCode,
+          email: '',
+          status: employmentStatus,
+          action: 'hold',
+          remarks: `Source 02 Employees row ${rowNumber}: ${reason}`,
+        });
+        issueSheet?.addRow([
+          `login-hold-${employeeCode}`,
+          '02 Employees',
+          rowNumber,
+          'employee_login',
+          reason,
+          'Confirm the company code and employee identity before provisioning',
+          '',
+        ]);
+        loginRowsByCode.add(employeeCode);
+        continue;
+      }
+      if (
+        employmentStatus === 'active' &&
+        !sourceStatusConflict &&
+        !conflictingEmail &&
+        (codeEmail || nameEmail)
+      ) {
+        queueLogin(
+          employeeCode,
+          codeEmail || nameEmail,
+          'active',
+          'create',
+          'Provision only after owner approval',
+          '02 Employees',
+          rowNumber,
+        );
+        loginRowsByCode.add(employeeCode);
+        continue;
+      }
+      const reason =
+        sourceStatusConflict || employmentStatus === 'unknown'
+          ? 'Employment status is unresolved; login provisioning held'
+          : conflictingEmail
+            ? 'Conflicting company email sources; login provisioning held'
+            : 'No unique verified company email could be matched; login provisioning held';
+      queueLogin(
+        employeeCode,
+        '',
+        sourceStatusConflict ? 'unknown' : employmentStatus,
+        'hold',
+        `Source 02 Employees row ${rowNumber}: ${reason}`,
+        '02 Employees',
+        rowNumber,
+      );
+      issueSheet?.addRow([
+        `login-hold-${employeeCode}`,
+        '02 Employees',
+        rowNumber,
+        'employee_login',
+        reason,
+        'Confirm the official company email and identity, or explicitly leave login access unprovisioned',
+        '',
+      ]);
+      loginRowsByCode.add(employeeCode);
     }
   }
 
@@ -961,6 +1088,20 @@ async function main() {
       const model = text(value(modelIndex));
       const quantity = text(value(quantityIndex));
       const status = text(value(statusIndex)).toLowerCase();
+      const normalizedStatus = normalizeAssetInventoryStatus(status);
+      if (!normalizedStatus.supported) {
+        issueSheet?.addRow([
+          `asset-status-${sheetName}-${rowNumber}`,
+          sheetName,
+          rowNumber,
+          'asset_status',
+          status
+            ? `Unrecognized asset status '${status}'; condition and availability are unverified`
+            : 'Source asset status is missing; condition and availability are unverified',
+          'Confirm the physical condition and current allocation status',
+          '',
+        ]);
+      }
       if (['Connectors', 'Cables', 'Mouses', 'Others'].includes(sheetName)) {
         const resourceName =
           sheetName === 'Mouses'
@@ -1060,8 +1201,8 @@ async function main() {
           '',
           purchaseIndex >= 0 ? normalizeDate(value(purchaseIndex)) : '',
           warrantyIndex >= 0 ? normalizeDate(value(warrantyIndex)) : '',
-          status === 'not working' ? 'poor' : 'good',
-          status === 'in use' ? 'assigned' : status === 'not working' ? 'in_repair' : 'available',
+          normalizedStatus.condition,
+          normalizedStatus.assetStatus,
           '',
           JSON.stringify({ source_sheet: sheetName, source_row: rowNumber }),
           `Source ${sheetName} row ${rowNumber}; placeholder asset label`,
@@ -1069,14 +1210,6 @@ async function main() {
         if (tag) seenAssetTags.add(tag);
         continue;
       }
-      const assetStatus =
-        status === 'in use'
-          ? 'assigned'
-          : status === 'not working'
-            ? 'in_repair'
-            : status === 'idle'
-              ? 'available'
-              : 'available';
       assetSheet?.addRow([
         tag,
         '',
@@ -1087,8 +1220,8 @@ async function main() {
         '',
         purchaseIndex >= 0 ? normalizeDate(value(purchaseIndex)) : '',
         warrantyIndex >= 0 ? normalizeDate(value(warrantyIndex)) : '',
-        status === 'not working' ? 'poor' : 'good',
-        assetStatus,
+        normalizedStatus.condition,
+        normalizedStatus.assetStatus,
         '',
         JSON.stringify({ source_sheet: sheetName, source_row: rowNumber }),
         `Source ${sheetName} row ${rowNumber}`,
@@ -1414,7 +1547,7 @@ async function main() {
       ]) {
         const hardware = text(row.getCell(group.hardware + 1).value);
         if (!hardware) continue;
-        const employeeCode = sourceCodeForName(name) || normalizeEmployeeCode(code) || '';
+        const employeeCode = normalizeEmployeeCode(code) || sourceCodeForName(name) || '';
         addAssignmentCandidate({
           referencePrefix: history ? 'history' : 'current',
           sourceSheet: sheet.name,

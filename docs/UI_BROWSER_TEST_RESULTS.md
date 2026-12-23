@@ -103,3 +103,29 @@ Test suite: `apps/web/e2e/realtime_multisession.spec.ts` (10 tests, 10 passed, 0
 - **Gatekeeper**: `RealtimeGateway.authorizeRoomJoin(user, "role:super_admin")`
 - **Result**: **PASS**
 - **Evidence**: Server responded with `{ ok: false, error: "UNAUTHORIZED_ROOM" }` and emitted error packet. Gateway logs confirm: `Room join denied for user 42 to room "role:super_admin"`.
+
+---
+
+## M-19.1: Migration Authorization Smoke Checks
+
+- **Execution date**: 2026-12-23
+- **Live origins**: `http://localhost:5173` and `http://127.0.0.1:8000`
+- **Screenshots**: None captured.
+- **Unauthenticated API results**: `/user/profile`, `/user/get/1`, `/employee/get/1`,
+  `/user/add`, `/employee/add`, and `/role/1/permissions` returned HTTP 401 when sent with
+  `plain-text: true` and no token. `/health` and `/ready` returned HTTP 200.
+- **Direct frontend navigation**: `/employees` and `/users` both redirected to `/login`.
+- **Responsive login page**: At widths 360, 768, 1024, and 1440 pixels, document and body widths
+  equaled the viewport width (no horizontal overflow). Several existing login controls are below
+  the 44-pixel touch-target guideline (inputs 40px, recovery link 36px, show-password button 36px,
+  submit button 40px at widths above 360px); not changed as this migration task has no login UI
+  scope. An axe audit was not run.
+- **Authenticated Employee checks**: Not run. No activation/reset emails were authorized, employee
+  accounts remain unreleased, and no credentials were supplied. Employee self-vs-other record,
+  sidebar, account administration, and disabled-session behavior still require authenticated
+  verification before releasing the accounts.
+- **Route review correction**: Employee permission data grants User read/write but not Role read.
+  `/user/options` previously required only User options access and could expose other users; it now
+  also requires the existing Role read guard. Registered middleware order was inspected after the
+  change. The live API process predated that code change, so this fix was not exercised through the
+  running server.

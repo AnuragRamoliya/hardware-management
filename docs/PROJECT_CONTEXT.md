@@ -70,34 +70,82 @@
 > against `hardware_store_v2`. Do not execute migration until the owner reviews the pending records
 > and approves a zero-blocker database dry run for the approved workbook.
 >
-> **M-19 continuation (December 23, 2026):** The current local `hardware_store_v2` was checked
-> read-only and contains 0 employees, 0 assets, and 0 asset assignments; no migration writes were
-> made in this continuation. The three source checksums match the previously verified files:
-> `Resources.xlsx` `4f9ffe68cde4a8706391939c81ffd9432429081ec737cdc7045c41d355d17d68`,
-> `Employee account login Details.xlsx` `88ef8479e2cee1df190398a5dcdabe8f5b9f162348381a773e7ad8717606b9c0`,
-> and `Hardware Data.xlsx` `ceb8732c4374649591591f1e36ab408cb255894a6bab36f23743e7a161229919`.
-> Regenerated counts: 69 employee candidates, 161 asset rows (100 unique identified tags; 57 missing
-> and 4 placeholder tags; no duplicate tag values), 627 assignments (443 current-reference and 184
-> historical-reference), 66 quantity resources, 232 quantity allocations, 1 stock movement, and
-> 636 source data issues. The candidate contains 13 verified active login-create plans; unresolved
-> identities, official-email conflicts, status conflicts, and other dependencies remain pending.
-> The login workbook contains 32 unique active and 40 unique resigned source identities (with three
-> overlapping identities); candidate statuses resolve to 29 active, 37 resigned, and 3 unknown.
-> Quantity candidates contain 256 allocated units, no recorded returns, and only one verified
-> opening-stock movement; 268 quantity-allocation issues remain pending.
+> **M-19 (historical, December 23, 2026):** Source verification and a zero-blocker Ready workbook
+> were prepared, but execution was held while backup scope and authentication checks were pending.
+> Its candidate counts and backup assessment were superseded by M-19.1 below.
+
+> **M-19.1 verified subset migration (December 23, 2026):** The three source checksums remain
+> `4f9ffe68cde4a8706391939c81ffd9432429081ec737cdc7045c41d355d17d68` (`Resources.xlsx`),
+> `88ef8479e2cee1df190398a5dcdabe8f5b9f162348381a773e7ad8717606b9c0`
+> (`Employee account login Details.xlsx`), and
+> `ceb8732c4374649591591f1e36ab408cb255894a6bab36f23743e7a161229919` (`Hardware Data.xlsx`).
+> Source reconciliation confirms 32 current and 40 resigned employee identities; 251 current and
+> 27 historical Resources assignments; and 193 current plus 157 historical Hardware Data entries
+> after repeated headers are excluded. Credential columns were not read or imported.
+> Consolidated candidates contain 69 employees, 161 assets, 627 assignments, 68 quantity
+> resources, 232 allocations, 1 stock movement, and 21 login rows (13 create, 8 hold), with 695
+> source issues. The standard Pending Review workbook keeps the unresolved identities, assets,
+> assignments, two quantity resources, 231 allocations, and all 8 login holds.
 >
-> `Hardware_Migration_Ready.xlsx` contains 18 employees, 100 assets, 28 assignments, 66 quantity
-> resources, 1 stock movement, 1 quantity allocation, and 13 login plans. Structural validation
-> reports 0 issues and the database dry run plans 239 inserts with 0 blockers. The pending workbook
-> retains 51 employee rows, 61 asset rows, 599 assignments, 231 quantity allocations, and 1,413
-> issue rows (including validation findings). These checks do not authorize execution: the focused
-> Vitest suite is refused by the guard when pointed at `hardware_store_v2`; no alternate database
-> was used. Live authorization behavior and executor rollback/idempotency integration checks remain
-> unverified. A new complete backup was not produced: the local event scheduler prevents event
-> export, and routine export fails because the local MariaDB `mysql.proc` metadata is inconsistent
-> (two routines are present). The earlier mode-0600 backup predates the restored Super Admin and
-> does not include routines/events. Do not run migration until a complete protected backup and the
-> remaining authorization/integrity gates are verified and the owner approves.
+> Owner approval was received to rely on the protected scoped backup
+> `.migration-output/backups/hardware_store_v2_pre_m19_1_2026-12-23T11-42-24-875Z.sql.gz`
+> (mode `0600`, gzip integrity verified, SHA-256
+> `ae923f60ca88d71f0ee40e12ceb1e234b7ed7da31179737a51e1537bca0fda81`). It contains all 42
+> application tables, including the seeded administrator, roles, and permissions. The application
+> schema has no routines, triggers, events, or views. Two procedures in the unrelated `test`
+> schema and other server-level metadata are excluded; no application dependency was found.
+> Restore was not tested because use of another database was prohibited.
+>
+> The approved Ready workbook passed structural validation (0 issues) and database dry-run
+> planning (235 inserts, 0 blockers). It contained 18 employees, 96 assets, 28 assignments
+> (27 active, 1 returned), 66 quantity resources, 1 verified opening movement, 1 allocation, and
+> 13 login-create plans. Only this Ready workbook was executed. Batch 10 committed 235 records:
+> 18 employees, 96 assets, 12 categories, 28 assignments, 66 quantity resources, 1 movement,
+> 1 allocation, and 13 linked employee accounts. No existing employee, asset, or assignment IDs
+> were overwritten; the fresh database had zero employees/assets/assignments before execution.
+> No database reset or alternate database was used.
+>
+> The database now contains 18 active employees (14 `DTL-EMP`, 4 `DTL-INT`), 96 assets, 27 active
+> and 1 returned assignment, 66 quantity resources, 1 allocation, and 2 movements (opening 1,
+> allocation 1). Assets reconcile to 68 available, 27 assigned, and 1 in repair; 95 are good and
+> 1 is poor. Quantity balances reconcile to total 1 (available 0, assigned 1, damaged/lost 0).
+> There are zero duplicate employee codes, duplicate asset tags, orphan employee/asset/quantity
+> relationships, conflicting active assignments, negative balances, or quantity balance deltas.
+> All Ready employees, assets, assignments, and quantity resources match the database; migration
+> provenance records exist for all 235 inserted records.
+>
+> The workbook was executed a second time: 0 inserts, 0 updates, 205 matched, 30 skipped, and
+> 0 blocked. The final approved Ready workbook remains 18 employees, 96 assets, 28 assignments,
+> 66 resources, 1 movement, 1 allocation, and 13 login creates. Its final post-migration dry run
+> reports 0 inserts, 0 updates, 205 matched, 30 skipped, and 0 blockers. Three additional
+> assignments became resolvable only after imported employee dependencies existed; they were not
+> in the approved batch, so they were returned to Pending Review for a separate scope decision.
+> Executed command:
+> `npm run migration:excel:execute --workspace=@hm/api -- --file='/home/itl-lp-lenovo-13/DTL Projects/DTL/hardware-management/.migration-output/Hardware_Migration_Ready.xlsx'`.
+>
+> Pending Review contains 51 employee rows, 65 assets, 599 assignments, 2 quantity resources,
+> 231 allocations, 8 login holds, 1,569 issue rows, and 497 grouped owner decisions (296 asset,
+> 56 employee, 145 quantity-resource groups). The 8 held login plans comprise 5 active identities
+> (3 email conflicts, 2 code-to-identity conflicts) and 3 unresolved employment statuses. Thirteen
+> Employee-role accounts were created and linked exactly once; five Ready employees have no account.
+> No resigned employee was included in the Ready subset, no account was disabled, and no activation
+> or password-reset email was sent. Accounts have random, unshared password hashes but are not
+> released for use pending live authenticated-session and password-setup verification.
+>
+> Live unauthenticated API checks returned 401 for protected profile, user, employee, creation, and
+> role-permission endpoints; the frontend redirected direct `/employees` and `/users` navigation to
+> `/login`. Code review confirmed self-only profile methods and employee `get` scope, as well as an
+> Employee-role leak risk through `/user/options`. The latter was fixed by adding the existing
+> role-read guard, and the registered route middleware was checked. Authenticated employee
+> own-vs-other-record and inactive-session tests remain unverified; accounts must not be released
+> until those tests are performed. The API live server predated the last code change.
+>
+> API lint, typecheck, and build pass. The focused Vitest suite remains blocked by the repository
+> safety guard protecting `hardware_store_v2`; it was not bypassed and no alternate database was
+> used. See [EXCEL_MIGRATION_FORMAT.md](./EXCEL_MIGRATION_FORMAT.md),
+> [PHASE_M_TRACKER.md](./PHASE_M_TRACKER.md), and
+> [UI_BROWSER_TEST_RESULTS.md](./UI_BROWSER_TEST_RESULTS.md) for executable procedures and
+> verification details.
 
 ---
 

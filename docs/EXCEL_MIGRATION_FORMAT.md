@@ -70,6 +70,9 @@ Optional: `asset_name`, `category`, `brand`, `model`, `serial_number`, `location
 Asset conditions: `new`, `good`, `fair`, `poor`.
 
 Asset statuses: `available`, `assigned`, `pending_return`, `in_repair`, `retired`, `lost`.
+Do not infer a condition or availability status when the source does not establish one. Hold the
+asset and dependent assignment records for review rather than defaulting them to `good` or
+`available`.
 
 ### 08 Asset Aliases
 
@@ -148,6 +151,8 @@ execution of that record and its dependent operations; do not make a workbook ap
 dropping blocked source records. Keep the source sheet, row, and hardware column group where
 available. For two-group assignment sheets, `source_column_group` is the group number from the
 source row (1 or 2); the assignment reference and remarks also retain the source group.
+Generated Pending Review workbooks may include an `Owner Decisions` summary grouped by employee,
+asset, or quantity-resource identity; it supplements rather than replaces the detailed issue rows.
 
 ### 15 Employee Logins
 
@@ -174,6 +179,7 @@ npm run migration:excel:validate -- --file=PATH
 npm run migration:excel:dry-run -- --file=PATH --output=PATH
 npm run migration:excel:split-review -- --file=PATH --ready=PATH --pending=PATH
 npm run migration:excel:execute -- --file=PATH
+npm run migration:excel:execute -- --file=PATH --rollback-only=true
 npm run migration:excel:reconcile -- --file=PATH
 ```
 
@@ -181,9 +187,13 @@ npm run migration:excel:reconcile -- --file=PATH
 `hardware_store_v2`. `execute` creates a transactional migration batch and can create, link, or
 disable user accounts according to the `15 Employee Logins` sheet. This does not send activation
 emails. New accounts receive a random password hash; the existing forgot-password, OTP verification,
-and reset-password routes provide the password setup path. Do not execute until both structural
+and reset-password routes provide the password setup path. The `--rollback-only=true` option runs
+the executor within a transaction and rolls the transaction back after successful verification; it
+does not commit migration records. Do not execute a committing migration until structural
 validation and the database dry run report zero blockers for the approved Ready workbook, required
-backup and integrity checks are complete, and the owner has approved the migration.
+backup and integrity checks are complete, and the owner has explicitly approved both the workbook
+and the backup scope. Do not release provisioned employee accounts until authentication and
+authorization have been verified.
 
 Quantity allocations are not evidence of opening stock. Add opening movements only from verified
 inventory counts; do not infer stock dates, quantities, returns, or balances from employee
