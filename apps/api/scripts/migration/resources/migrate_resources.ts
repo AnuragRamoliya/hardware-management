@@ -14,12 +14,12 @@ import {
   users,
 } from '../../../Database/Schema';
 
+const workbookArgument = process.argv.find((item) => item.startsWith('--file='));
 const workbookPath =
   process.env.RESOURCES_WORKBOOK_PATH ||
-  path.resolve(process.cwd(), '../../Resources.xlsx');
+  (workbookArgument ? workbookArgument.slice('--file='.length) : '');
 const employeePath =
-  process.env.EMPLOYEE_MASTER_PATH ||
-  '/home/itl-lp-lenovo-13/DTL Projects/Downloads/Employee.xlsx';
+  process.env.EMPLOYEE_MASTER_PATH || '';
 const outputDirectory = path.resolve(
   process.cwd(),
   '../../.migration-output',
@@ -119,6 +119,8 @@ async function main() {
   if (env.DB_DATABASE !== 'hardware_store_v2') {
     throw new Error('Refusing migration: DB_DATABASE must be hardware_store_v2');
   }
+  if (!workbookPath) throw new Error('Set RESOURCES_WORKBOOK_PATH or pass --file=PATH');
+  if (!employeePath) throw new Error('Set EMPLOYEE_MASTER_PATH');
   const command = process.argv[2] || 'dry-run';
   if (!['validate', 'dry-run', 'execute', 'reconcile'].includes(command)) {
     throw new Error(`Unknown command: ${command}`);
@@ -188,10 +190,6 @@ async function main() {
       }
     }
   }
-  employeeCodeByName.set(normalizeName('Arti Yadav'), 'DTL-EMP-0041');
-  employeeCodeByName.set(normalizeName('Kunj Ladani'), 'DTL-EMP-0048');
-  employeeCodeByName.set(normalizeName('Akshaykumar Delvadiya'), 'DTL-EMP-0046');
-  employeeCodeByName.set(normalizeName('Axaykumar Delvadiya'), 'DTL-EMP-0046');
 
   for (let rowNumber = 2; rowNumber <= employeeSheet.rowCount; rowNumber += 1) {
     const values = (employeeSheet.getRow(rowNumber).values as unknown[]).slice(1);

@@ -18,6 +18,11 @@
 > in place for 19 existing employees. Sixteen current and two historical assignments, plus one
 > explicit quantity allocation, were imported. Nine employee codes and unresolved quantity/current
 > assignments remain blocked rather than inferred.
+>
+> **M-16 standard migration framework (December 23, 2026):** A reusable schema-based Excel migration
+> framework is available. The standard workbook, synthetic example, converted current workbook,
+> dry-run report, validation, planning, reconciliation, and execution capability use versioned
+> data-driven mappings. Actual company-data execution remains separately authorized.
 
 ---
 

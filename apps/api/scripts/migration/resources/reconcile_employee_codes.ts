@@ -7,12 +7,8 @@ import { sequelize } from '../../../Config/database';
 import { employees, users } from '../../../Database/Schema';
 import { createActivityLog } from '../../../Utils/helpers';
 
-const employeePath =
-  process.env.EMPLOYEE_MASTER_PATH ||
-  '/home/itl-lp-lenovo-13/DTL Projects/Downloads/Employee.xlsx';
-const resourcesPath =
-  process.env.RESOURCES_WORKBOOK_PATH ||
-  path.resolve(process.cwd(), '../../Resources.xlsx');
+const employeePath = process.env.EMPLOYEE_MASTER_PATH || '';
+const resourcesPath = process.env.RESOURCES_WORKBOOK_PATH || '';
 const reviewDirectory = path.resolve(process.cwd(), '../../.migration-output');
 
 function text(value: unknown): string {
@@ -35,15 +31,14 @@ function normalizeName(value: string): string {
 }
 
 function resourceNameAlias(value: string): string {
-  const normalized = normalizeName(value);
-  if (normalized === 'akshaykumar delvadiya') return 'axaykumar delvadiya';
-  if (normalized === 'arti nandlal yadav') return 'arti yadav';
-  return normalized;
+  return normalizeName(value);
 }
 
 async function main() {
   if (env.DB_DATABASE !== 'hardware_store_v2')
     throw new Error('Refusing correction: DB_DATABASE must be hardware_store_v2');
+  if (!employeePath) throw new Error('Set EMPLOYEE_MASTER_PATH');
+  if (!resourcesPath) throw new Error('Set RESOURCES_WORKBOOK_PATH');
   const execute = process.argv[2] === 'execute';
 
   const resourceBook = new ExcelJS.Workbook();
@@ -70,9 +65,6 @@ async function main() {
       codeConflicts.set(key, conflict);
     }
   }
-  codeByName.set(normalizeName('Arti Yadav'), 'DTL-EMP-0041');
-  codeByName.set(normalizeName('Kunj Ladani'), 'DTL-EMP-0048');
-  codeByName.set(normalizeName('Axaykumar Delvadiya'), 'DTL-EMP-0046');
 
   const employeeBook = new ExcelJS.Workbook();
   await employeeBook.xlsx.readFile(employeePath);
