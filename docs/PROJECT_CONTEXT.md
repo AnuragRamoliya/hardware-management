@@ -13,6 +13,11 @@
 > quantity resource opening stock imports are present. Current/historical asset assignments remain
 > unresolved where exact employee identity or source asset matching could not be verified. Password
 > and credential sheets were excluded; no credentials were imported.
+>
+> **M-12A reconciliation (December 23, 2026):** Verified company employee codes were corrected
+> in place for 19 existing employees. Sixteen current and two historical assignments, plus one
+> explicit quantity allocation, were imported. Nine employee codes and unresolved quantity/current
+> assignments remain blocked rather than inferred.
 
 ---
 

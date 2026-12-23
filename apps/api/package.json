@@ -25,6 +25,8 @@
     "migration:resources:dry-run": "tsx scripts/migration/resources/migrate_resources.ts dry-run",
     "migration:resources:execute": "tsx scripts/migration/resources/migrate_resources.ts execute",
     "migration:resources:reconcile": "tsx scripts/migration/resources/migrate_resources.ts reconcile",
+    "migration:employees:mapping": "tsx scripts/migration/resources/reconcile_employee_codes.ts",
+    "migration:employees:execute": "tsx scripts/migration/resources/reconcile_employee_codes.ts execute",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "NODE_ENV=test vitest run --passWithNoTests",

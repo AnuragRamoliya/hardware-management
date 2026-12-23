@@ -53,3 +53,16 @@ and employee relationships are confirmed.
 - No credentials were imported.
 - Super Admin access was preserved.
 - Migration writes used transactions and idempotent source-key checks.
+
+## M-12A employee-code and assignment reconciliation
+
+- Nineteen existing employee records were corrected in place from `HR-EMP-*` values to
+  verified `DTL-EMP-*` or `DTL-INT-*` company codes.
+- Employee primary IDs and user relationships were preserved.
+- Nine employees remain unresolved because no verified company code could be established.
+- Sixteen current assignments and two historical assignments were imported.
+- One quantity allocation was imported because it contained an explicit quantity of 2.
+- The remaining quantity allocation records were excluded because allocated quantities were not
+  verified.
+- Final duplicate checks found zero duplicate employee codes, zero duplicate asset tags, zero
+  orphan employee relationships, and zero orphan asset relationships.

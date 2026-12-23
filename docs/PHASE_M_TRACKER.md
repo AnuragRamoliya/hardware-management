@@ -10,5 +10,6 @@
 | M-03R | Remove temporary Phase-M infrastructure | Complete | Temporary schemas/worktrees removed; CI comparison setup reverted. |
 | Next | Employee and asset migration planning/execution | Not started | Requires a separate task. Do not import data as part of M-03R. |
 | M-04/M-05/M-07/M-09/M-12 | Local workbook migration execution | Partial | `hardware_store_v2` now contains 28 imported employees, 158 individual assets, 102 quantity resource rows, and migration provenance. Current/historical assignments are unresolved because employee or asset identity verification is incomplete. |
+| M-12A | Employee code correction and assignment reconciliation | Partial | 19 verified DTL company codes were corrected in place. 16 current assignments and 2 historical assignments were imported; 1 explicit quantity allocation was imported. 9 employee codes and unresolved assignment/quantity records remain blocked. |
 
 `Resources.xlsx` remains an untracked migration source and must not be committed.

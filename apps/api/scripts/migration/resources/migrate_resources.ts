@@ -137,6 +137,7 @@ async function main() {
   const employeesReady: Array<Record<string, unknown>> = [];
   const assetsReady: Array<Record<string, unknown>> = [];
   const quantityReady: Array<Record<string, unknown>> = [];
+  const quantityAllocationsReady: Array<Record<string, unknown>> = [];
   const assignmentsReady: Array<Record<string, unknown>> = [];
   const historyReady: Array<Record<string, unknown>> = [];
 
@@ -151,7 +152,7 @@ async function main() {
     firstName: employeeColumn('First Name'),
     middleName: employeeColumn('Middle Name'),
     lastName: employeeColumn('Last Name'),
-    code: employeeColumn('Employee'),
+    code: employeeColumn('Employee Number'),
     status: employeeColumn('Status'),
     department: employeeColumn('Department'),
     designation: employeeColumn('Designation'),
@@ -190,6 +191,7 @@ async function main() {
   employeeCodeByName.set(normalizeName('Arti Yadav'), 'DTL-EMP-0041');
   employeeCodeByName.set(normalizeName('Kunj Ladani'), 'DTL-EMP-0048');
   employeeCodeByName.set(normalizeName('Akshaykumar Delvadiya'), 'DTL-EMP-0046');
+  employeeCodeByName.set(normalizeName('Axaykumar Delvadiya'), 'DTL-EMP-0046');
 
   for (let rowNumber = 2; rowNumber <= employeeSheet.rowCount; rowNumber += 1) {
     const values = (employeeSheet.getRow(rowNumber).values as unknown[]).slice(1);
@@ -200,18 +202,22 @@ async function main() {
       cellText(values[employeeColumns.lastName]) ||
       fullName.split(/\s+/).slice(-1)[0] ||
       '';
-    const sourceCode = cellText(values[employeeColumns.code]);
-    const mappedCode = employeeCodeByName.get(normalizeName(fullName));
-    const code = mappedCode || sourceCode;
+    const mappedCode =
+      employeeCodeByName.get(normalizeName(fullName)) ||
+      employeeCodeByName.get(normalizeName(`${firstName} ${lastName}`));
+    const masterCode = cellText(values[employeeColumns.code]);
+    const companyCode =
+      /^DTL-(EMP|INT)-[A-Z0-9-]+$/i.test(masterCode) ? masterCode : null;
+    const code = mappedCode || companyCode;
     const status = cellText(values[employeeColumns.status]) || 'Active';
     const email = cellText(values[employeeColumns.email]).toLowerCase();
     const joinDate = normalizeDate(values[employeeColumns.joining]);
     const exitDate = normalizeDate(values[employeeColumns.exit]);
     const safeJoinDate =
-      joinDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(joinDate) ? joinDate : null;
+      joinDate && /^\d{4}-\d{2}-\d{2}$/.test(joinDate) ? joinDate : null;
     const safeExitDate =
-      exitDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(exitDate) ? exitDate : null;
-    const original = { fullName, sourceCode, status };
+      exitDate && /^\d{4}-\d{2}-\d{2}$/.test(exitDate) ? exitDate : null;
+    const original = { fullName, masterCode, status };
     if (!code || !firstName || !lastName || !email) {
       issues.push({
         sourceSheet: 'Employee',
@@ -443,6 +449,20 @@ async function main() {
         }
         const isQuantity = /connector|cable|earphone|mouse/i.test(hardware);
         if (isQuantity) {
+          const quantityMatch = hardware.match(/(\d+)\s*(nos?|pcs?|pieces?|qty)/i);
+          const allocatedQuantity = quantityMatch ? Number(quantityMatch[1]) : null;
+          if (allocatedQuantity && employeeCode) {
+            quantityAllocationsReady.push({
+              sourceSheet: sheet.name,
+              sourceRow: rowNumber,
+              sourceGroup: group.group,
+              employeeCode,
+              employeeName,
+              hardware,
+              quantity: allocatedQuantity,
+              assignedDate,
+            });
+          }
           issues.push({
             sourceSheet: sheet.name,
             sourceRow: rowNumber,
@@ -563,6 +583,7 @@ async function main() {
       source: quantityReady.length,
       ready: quantityReady.length,
       blocked: issues.filter((issue) => issue.entity === 'quantity').length,
+      allocationsReady: quantityAllocationsReady.length,
     },
     assignments: {
       ready: assignmentsReady.length,
@@ -578,7 +599,20 @@ async function main() {
   fs.mkdirSync(outputDirectory, { recursive: true });
   fs.writeFileSync(
     path.join(outputDirectory, 'resources-dry-run.json'),
-    JSON.stringify({ summary, issues, employeesReady, assetsReady, quantityReady, assignmentsReady, historyReady }, null, 2),
+    JSON.stringify(
+      {
+        summary,
+        issues,
+        employeesReady,
+        assetsReady,
+        quantityReady,
+        quantityAllocationsReady,
+        assignmentsReady,
+        historyReady,
+      },
+      null,
+      2,
+    ),
   );
   const review = new ExcelJS.Workbook();
   const summarySheet = review.addWorksheet('Summary');
@@ -652,8 +686,12 @@ async function main() {
   let batchId: number | null = null;
   let currentAssignmentsMatched = 0;
   let currentAssignmentsCreated = 0;
+  let currentAssignmentsDateValid = 0;
+  let currentAssignmentsEmployeeMatched = 0;
+  let currentAssignmentsAssetMatched = 0;
   let historicalAssignmentsMatched = 0;
   let historicalAssignmentsCreated = 0;
+  let quantityAllocationsCreated = 0;
   let migrationStage = 'batch';
   try {
     await sequelize.transaction(async (transaction) => {
@@ -693,10 +731,10 @@ async function main() {
       if (typeof employee.email !== 'string') invalidEmployeeFields.push('email');
       if (!Number.isInteger(Number(employee.status))) invalidEmployeeFields.push('status');
       if (employee.joinDate != null &&
-          !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(employee.joinDate)))
+          /^\d{4}-\d{2}-\d{2}$/.test(String(employee.joinDate)) === false)
         invalidEmployeeFields.push('joinDate');
       if (employee.exitDate != null &&
-          !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(employee.exitDate)))
+          /^\d{4}-\d{2}-\d{2}$/.test(String(employee.exitDate)) === false)
         invalidEmployeeFields.push('exitDate');
       if (invalidEmployeeFields.length)
         throw new Error(`Migration employee record contains invalid fields: ${invalidEmployeeFields.join(',')}`);
@@ -895,6 +933,134 @@ async function main() {
       }
     }
 
+    for (const allocation of quantityAllocationsReady) {
+      migrationStage = 'quantity_allocation';
+      const sourceKey = `quantity_allocation:${allocation.sourceSheet}:${allocation.sourceRow}:${allocation.sourceGroup}`;
+      const [existingRecord] = await sequelize.query(
+        'SELECT id FROM migration_records WHERE entity_type=? AND source_key=?',
+        {
+          replacements: ['quantity_allocation', sourceKey],
+          transaction,
+        },
+      );
+      if ((existingRecord as any[]).length) continue;
+
+      let employee = await employees.findOne({
+        where: { employee_code: String(allocation.employeeCode) },
+        transaction,
+      });
+      if (!employee && typeof allocation.employeeName === 'string') {
+        const [employeeRows] = await sequelize.query(
+          "SELECT id FROM employees WHERE LOWER(CONCAT(TRIM(first_name),' ',TRIM(last_name)))=LOWER(?)",
+          { replacements: [allocation.employeeName], transaction },
+        );
+        const employeeId = (employeeRows as any[])[0]?.id;
+        if (employeeId) employee = await employees.findByPk(Number(employeeId), { transaction });
+      }
+      if (!employee) continue;
+
+      const [resourceRows] = await sequelize.query(
+        'SELECT id,name,available_quantity,assigned_quantity FROM quantity_resource_items WHERE status=1 FOR UPDATE',
+        { transaction },
+      );
+      const hardwareName = normalizeName(
+        String(allocation.hardware).replace(/\(?\d+\s*(nos?|pcs?|pieces?|qty)\)?/i, ''),
+      );
+      const candidateResources = (resourceRows as any[])
+        .map((resource) => {
+          const resourceName = normalizeName(String(resource.name));
+          const overlap =
+            resourceName && hardwareName
+              ? resourceName.includes(hardwareName) || hardwareName.includes(resourceName)
+              : false;
+          return overlap ? resource : null;
+        })
+        .filter(Boolean);
+      if (candidateResources.length !== 1) continue;
+      const resource = candidateResources[0] as any;
+      const quantity = Number(allocation.quantity);
+      if (
+        !Number.isSafeInteger(quantity) ||
+        quantity <= 0 ||
+        Number(resource.available_quantity) < quantity
+      ) {
+        continue;
+      }
+
+      await sequelize.query(
+        `INSERT INTO quantity_resource_allocations
+         (resource_id, employee_id, quantity, assigned_at, returned_quantity, return_condition,
+          source_sheet, source_row, status, created_by, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, 0, NULL, ?, ?, 1, ?, NOW(), NOW())`,
+        {
+          replacements: [
+            resource.id,
+            employee.get('id'),
+            quantity,
+            allocation.assignedDate
+              ? new Date(`${allocation.assignedDate}T00:00:00Z`)
+              : new Date(),
+            allocation.sourceSheet,
+            allocation.sourceRow,
+            superAdminId,
+          ],
+          transaction,
+        },
+      );
+      await sequelize.query(
+        `UPDATE quantity_resource_items
+         SET available_quantity=?,
+             assigned_quantity=?,
+             updatedAt=NOW()
+         WHERE id=?`,
+        {
+          replacements: [
+            Number(resource.available_quantity) - quantity,
+            Number(resource.assigned_quantity) + quantity,
+            resource.id,
+          ],
+          transaction,
+        },
+      );
+      await sequelize.query(
+        `INSERT INTO quantity_stock_movements
+         (resource_id, movement_type, quantity, employee_id, source_sheet, source_row,
+          status, created_by, createdAt, updatedAt)
+         VALUES (?, 'allocate', ?, ?, ?, ?, 1, ?, NOW(), NOW())`,
+        {
+          replacements: [
+            resource.id,
+            quantity,
+            employee.get('id'),
+            allocation.sourceSheet,
+            allocation.sourceRow,
+            superAdminId,
+          ],
+          transaction,
+        },
+      );
+      await sequelize.query(
+        `INSERT IGNORE INTO migration_records
+         (batch_id, source_sheet, source_row, source_group, entity_type, source_key,
+          target_table, target_id, outcome, normalized_record, status, created_by, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, 'quantity_allocation', ?, 'quantity_resource_allocations', NULL,
+                 'created', ?, 1, ?, NOW(), NOW())`,
+        {
+          replacements: [
+            batchId,
+            allocation.sourceSheet,
+            allocation.sourceRow,
+            allocation.sourceGroup,
+            sourceKey,
+            JSON.stringify(allocation),
+            superAdminId,
+          ],
+          transaction,
+        },
+      );
+      quantityAllocationsCreated += 1;
+    }
+
     for (const assignment of assignmentsReady) {
       migrationStage = 'assignment';
       const sourceKey = `assignment:${assignment.sourceSheet}:${assignment.sourceRow}:${assignment.sourceGroup}`;
@@ -906,7 +1072,8 @@ async function main() {
         },
       );
       if ((existingAssignmentRecord as any[]).length) continue;
-      if (!assignment.assignedDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(assignment.assignedDate))) continue;
+      if (!assignment.assignedDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(assignment.assignedDate))) continue;
+      currentAssignmentsDateValid += 1;
       let employee = await employees.findOne({
         where: { employee_code: String(assignment.employeeCode) },
         transaction,
@@ -919,10 +1086,12 @@ async function main() {
         const employeeId = (employeeRows as any[])[0]?.id;
         if (employeeId) employee = await employees.findByPk(Number(employeeId), { transaction });
       }
+      if (employee) currentAssignmentsEmployeeMatched += 1;
       const asset = await assets.findOne({
         where: { asset_tag: String(assignment.assetTag) },
         transaction,
       });
+      if (asset) currentAssignmentsAssetMatched += 1;
       if (!employee || !asset) continue;
       currentAssignmentsMatched += 1;
       const open = await asset_assignments.findOne({
@@ -979,8 +1148,8 @@ async function main() {
       if (
         !history.assignedDate ||
         !history.returnDate ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(history.assignedDate)) ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(history.returnDate))
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(history.assignedDate)) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(history.returnDate))
       ) {
         continue;
       }
@@ -1065,8 +1234,12 @@ async function main() {
       reconciliation: {
         currentAssignmentsMatched,
         currentAssignmentsCreated,
+        currentAssignmentsDateValid,
+        currentAssignmentsEmployeeMatched,
+        currentAssignmentsAssetMatched,
         historicalAssignmentsMatched,
         historicalAssignmentsCreated,
+        quantityAllocationsCreated,
       },
     }),
   );
