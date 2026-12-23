@@ -11,6 +11,27 @@ import {
 
 export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<MigrationPlanItem[]> {
   const plan: MigrationPlanItem[] = [];
+  const plannedEmployeeCodes = new Set(
+    (workbook.sheets['02 Employees'] ?? [])
+      .map((row) => String(row.employee_code ?? '').trim())
+      .filter(Boolean),
+  );
+  const plannedAssetTags = new Set(
+    (workbook.sheets['07 Assets'] ?? [])
+      .map((row) => String(row.asset_tag ?? '').trim())
+      .filter((tag) => tag && !/^no$|^n\/a$|^unknown$|^-$/i.test(tag)),
+  );
+  const plannedAliases = new Map<string, string>();
+  for (const row of workbook.sheets['08 Asset Aliases'] ?? []) {
+    const canonical = String(row.asset_tag ?? '').trim();
+    const alias = String(row.legacy_asset_tag ?? '').trim();
+    if (canonical && alias) plannedAliases.set(alias.toLowerCase().replace(/[^a-z0-9]+/g, ''), canonical);
+  }
+  const plannedResources = new Set(
+    (workbook.sheets['10 Quantity Resources'] ?? [])
+      .map((row) => String(row.resource_code ?? '').trim())
+      .filter(Boolean),
+  );
 
   for (const row of workbook.sheets['02 Employees'] ?? []) {
     const code = String(row.employee_code ?? '').trim();
@@ -57,7 +78,8 @@ export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<M
     const action = String(row.login_action ?? '').toLowerCase();
     const status = String(row.employee_status ?? '').toLowerCase();
     let reason: string | null = null;
-    if (!employee.id) reason = 'Employee code could not be resolved uniquely.';
+    if (!employee.id && !plannedEmployeeCodes.has(employeeCode))
+      reason = 'Employee code could not be resolved uniquely.';
     else if (!email) reason = 'Official login email is missing.';
     else if (user.matches > 1) reason = 'Duplicate existing user email.';
     else if (status === 'unknown') reason = 'Employment status is unresolved.';
@@ -96,7 +118,8 @@ export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<M
     const canonical = await resolveAsset(String(row.asset_tag ?? '').trim());
     const legacy = await resolveAlias(String(row.legacy_asset_tag ?? '').trim());
     let reason: string | null = null;
-    if (!canonical.id) reason = 'Canonical asset tag was not found.';
+    if (!canonical.id && !plannedAssetTags.has(String(row.asset_tag ?? '').trim()))
+      reason = 'Canonical asset tag was not found.';
     else if (legacy.id && legacy.id !== canonical.id) reason = 'Legacy alias belongs to another asset.';
     plan.push({
       sheet: '08 Asset Aliases',
@@ -117,8 +140,11 @@ export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<M
     const asset = await resolveAlias(String(row.asset_tag ?? '').trim());
     const stable = await resolveStableRecord('assignment', reference);
     let reason: string | null = null;
-    if (!employee.id) reason = 'Employee code could not be resolved uniquely.';
-    else if (!asset.id) reason = 'Asset tag or alias could not be resolved uniquely.';
+    if (!employee.id && !plannedEmployeeCodes.has(String(row.employee_code ?? '').trim()))
+      reason = 'Employee code could not be resolved uniquely.';
+    else if (!asset.id && !plannedAssetTags.has(String(row.asset_tag ?? '').trim())
+      && !plannedAliases.has(String(row.asset_tag ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '')))
+      reason = 'Asset tag or alias could not be resolved uniquely.';
     else if (String(row.assignment_status ?? '').toLowerCase() === 'active' && !row.assigned_date) reason = 'Active assignment is missing assigned_date.';
     else if (row.returned_date && row.assigned_date && String(row.returned_date) < String(row.assigned_date)) reason = 'Return date precedes assignment date.';
     plan.push({
@@ -156,7 +182,7 @@ export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<M
     const resource = await resolveQuantityResource(String(row.resource_code ?? '').trim());
     const stable = await resolveStableRecord('stock_movement', reference);
     const quantity = Number(row.quantity);
-    const reason = !resource.id
+    const reason = !resource.id && !plannedResources.has(String(row.resource_code ?? '').trim())
       ? 'Resource code could not be resolved uniquely.'
       : !Number.isSafeInteger(quantity) || quantity < 1
         ? 'Quantity must be a positive integer.'
@@ -180,8 +206,10 @@ export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<M
     const resource = await resolveQuantityResource(String(row.resource_code ?? '').trim());
     const stable = await resolveStableRecord('quantity_allocation', reference);
     let reason: string | null = null;
-    if (!employee.id) reason = 'Employee code could not be resolved uniquely.';
-    else if (!resource.id) reason = 'Resource code could not be resolved uniquely.';
+    if (!employee.id && !plannedEmployeeCodes.has(String(row.employee_code ?? '').trim()))
+      reason = 'Employee code could not be resolved uniquely.';
+    else if (!resource.id && !plannedResources.has(String(row.resource_code ?? '').trim()))
+      reason = 'Resource code could not be resolved uniquely.';
     else if (!row.assigned_date) reason = 'Assigned date is required.';
     const quantity = Number(row.quantity);
     if (!reason && (!Number.isSafeInteger(quantity) || quantity < 1)) reason = 'Quantity must be a positive integer.';

@@ -97,11 +97,14 @@ export class UserModel extends ResourceModel {
 
     const userData = row(user);
 
-    // Exited employee login guard
+    // Resigned/exited employee login guard
     const linkedEmp = await employees.findOne({
       where: { user_id: Number(userData.id), status: 1 },
     });
-    if (linkedEmp && Number(linkedEmp.get('employment_status')) === 4) {
+    if (
+      linkedEmp &&
+      [3, 4].includes(Number(linkedEmp.get('employment_status')))
+    ) {
       await login_history.create({
         user_id: Number(userData.id),
         email_attempted: email,

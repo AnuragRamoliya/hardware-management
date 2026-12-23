@@ -110,7 +110,19 @@ async function main() {
   const correctionSheet = workbook.getWorksheet('13 Employee Code Corrections');
   const issueSheet = workbook.getWorksheet('14 Data Issues');
   const seenEmployees = new Set<string>();
-
+  const emailMap = new Map<string, string>();
+  const emailSheet = loginBook.worksheets.find((sheet) => sheet.name === 'New Email List');
+  if (emailSheet) {
+    const headers = (emailSheet.getRow(1).values as unknown[]).slice(1).map(text);
+    const nameIndex = headerIndex(headers, /^new emp name$/i);
+    const emailIndex = headerIndex(headers, /^new email id/i);
+    for (let rowNumber = 2; rowNumber <= emailSheet.rowCount; rowNumber += 1) {
+      const values = (emailSheet.getRow(rowNumber).values as unknown[]).slice(1);
+      const name = nameIndex >= 0 ? text(values[nameIndex]) : '';
+      const email = emailIndex >= 0 ? text(values[emailIndex]).toLowerCase() : '';
+      if (name && email) emailMap.set(normalizeName(name), email);
+    }
+  }
   for (const row of dbEmployees as any[]) {
     const dbCode = String(row.employee_code);
     const name = `${String(row.first_name)} ${String(row.last_name)}`.trim();
@@ -156,6 +168,9 @@ async function main() {
       const sourceCode = text(values[codeIndex]);
       if (!name) continue;
       const verifiedCode = codeByName.get(normalizeName(name)) || sourceCode;
+      if (!codeByName.has(normalizeName(name)) && /^DTL-(EMP|INT)-[A-Z0-9-]+$/i.test(verifiedCode)) {
+        codeByName.set(normalizeName(name), verifiedCode);
+      }
       if (!verifiedCode) {
         issueSheet?.addRow([
           `login-code-${rowNumber}`,
@@ -174,7 +189,7 @@ async function main() {
           verifiedCode,
           nameParts[0] || '',
           nameParts.slice(1).join(' ') || '',
-          '',
+          emailMap.get(normalizeName(name)) || '',
           '',
           '',
           '',
@@ -187,20 +202,6 @@ async function main() {
         ]);
       }
       seenEmployees.add(normalizeName(name));
-    }
-  }
-
-  const emailMap = new Map<string, string>();
-  const emailSheet = loginBook.worksheets.find((sheet) => sheet.name === 'New Email List');
-  if (emailSheet) {
-    const headers = (emailSheet.getRow(1).values as unknown[]).slice(1).map(text);
-    const nameIndex = headerIndex(headers, /^new emp name$/i);
-    const emailIndex = headerIndex(headers, /^new email id/i);
-    for (let rowNumber = 2; rowNumber <= emailSheet.rowCount; rowNumber += 1) {
-      const values = (emailSheet.getRow(rowNumber).values as unknown[]).slice(1);
-      const name = text(values[nameIndex]);
-      const email = text(values[emailIndex]).toLowerCase();
-      if (name && email) emailMap.set(normalizeName(name), email);
     }
   }
 
@@ -289,6 +290,8 @@ async function main() {
   const assignmentSheet = workbook.getWorksheet('09 Asset Assignments');
   const quantitySheet = workbook.getWorksheet('10 Quantity Resources');
   const movementSheet = workbook.getWorksheet('11 Quantity Stock Movements');
+  const seenAssetTags = new Set<string>();
+  const aliasSheet = workbook.getWorksheet('08 Asset Aliases');
 
   const categoryBySheet: Record<string, string> = {
     Laptops: 'Laptop',
@@ -401,7 +404,45 @@ async function main() {
         JSON.stringify({ source_sheet: sheetName, source_row: rowNumber }),
         `Source ${sheetName} row ${rowNumber}`,
       ]);
+      seenAssetTags.add(tag);
+      aliasSheet?.addRow([tag, tag, `Source ${sheetName} row ${rowNumber}`]);
     }
+  }
+
+  const [databaseAssets] = await sequelize.query(
+    `SELECT a.asset_tag,a.brand,a.model,a.serial_no,c.name category,l.name location,
+            a.purchase_date,a.warranty_end,a.condition,a.asset_status,a.specs,a.notes
+     FROM assets a
+     LEFT JOIN asset_categories c ON c.id=a.category_id
+     LEFT JOIN locations l ON l.id=a.location_id
+     WHERE a.status<>2 ORDER BY a.id`,
+  );
+  for (const asset of databaseAssets as any[]) {
+    const tag = String(asset.asset_tag ?? '').trim();
+    if (!tag || /^no$|^n\/a$|^unknown$|^-$/i.test(tag) || seenAssetTags.has(tag)) continue;
+    seenAssetTags.add(tag);
+    let assetStatus = 'available';
+    if (Number(asset.asset_status) === 2) assetStatus = 'assigned';
+    else if (Number(asset.asset_status) === 3) assetStatus = 'pending_return';
+    else if (Number(asset.asset_status) === 4) assetStatus = 'in_repair';
+    else if (Number(asset.asset_status) === 5) assetStatus = 'retired';
+    else if (Number(asset.asset_status) === 6) assetStatus = 'lost';
+    assetSheet?.addRow([
+      tag,
+      '',
+      asset.category ?? '',
+      asset.brand ?? '',
+      asset.model ?? '',
+      asset.serial_no ?? '',
+      asset.location ?? '',
+      asset.purchase_date ?? '',
+      asset.warranty_end ?? '',
+      asset.condition ?? 'good',
+      assetStatus,
+      '',
+      JSON.stringify(asset.specs ?? {}),
+      'Existing database asset preserved',
+    ]);
   }
 
   const currentSheet = resources.worksheets.find(
@@ -431,6 +472,10 @@ async function main() {
         const employeeCode =
           codeByName.get(normalizeName(name)) ||
           (/^DTL-(EMP|INT)-[A-Z0-9-]+$/i.test(code) ? code : '');
+        const canonicalAssetTag =
+          [...seenAssetTags].find(
+            (tag) => normalizeName(tag) === normalizeName(hardware),
+          ) ?? hardware;
         const assignedDate = text(values[group.assigned]);
         const returnedDate = text(values[group.returned]);
         const status = text(values[group.status]).toLowerCase();
@@ -449,7 +494,7 @@ async function main() {
         assignmentSheet?.addRow([
           `${history ? 'history' : 'current'}-${rowNumber}-${group.group}`,
           employeeCode,
-          hardware,
+          canonicalAssetTag,
           normalizeDate(assignedDate),
           normalizeDate(returnedDate),
           status === 'handovered' || returnedDate ? 'returned' : 'active',

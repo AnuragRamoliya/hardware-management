@@ -10,6 +10,35 @@ import { registerActivityRoute } from '../Utils/register_activity_route';
 import { EmployeeController } from '../Controllers/employees';
 import { employees, users } from '../Database/Schema';
 import { validatePhoneNumber } from '@hm/shared';
+import type { RequestHandler } from 'express';
+import { AppError } from '../Config/app_error';
+
+function employeeReadGuard(field: 'get' | 'list' | 'options'): RequestHandler {
+  return async (req, _res, next): Promise<void> => {
+    try {
+      if (!req.userInfo) {
+        throw new AppError(401, 'You are not authorized to access.');
+      }
+      if (req.userInfo.role !== 'employee') {
+        next();
+        return;
+      }
+      if (field === 'get') {
+        const employee = await employees.findOne({
+          where: { user_id: req.userInfo.id, status: 1 },
+        });
+        if (!employee || Number(employee.get('id')) !== Number(req.params.id)) {
+          throw new AppError(403, 'You may access only your own employee record.');
+        }
+      } else {
+        throw new AppError(403, 'Employee directory access is not permitted.');
+      }
+      next();
+    } catch (error) {
+      next(error instanceof AppError ? error : new AppError(403, 'Forbidden.'));
+    }
+  };
+}
 
 export const employeeRouter = Router();
 const employee = new EmployeeController();
@@ -103,6 +132,7 @@ employeeRouter.get(
   decryptPayload,
   userAuth,
   employeeRead,
+  employeeReadGuard('get'),
   validate([param('id').isInt({ min: 1 })]),
   employee.get.bind(employee),
 );
@@ -112,6 +142,7 @@ employeeRouter.post(
   decryptPayload,
   userAuth,
   employeeRead,
+  employeeReadGuard('list'),
   validate(listValidation),
   employee.list.bind(employee),
 );
@@ -121,6 +152,7 @@ employeeRouter.post(
   decryptPayload,
   userAuth,
   employeeOptions,
+  employeeReadGuard('options'),
   validate(optionsValidation),
   employee.options.bind(employee),
 );

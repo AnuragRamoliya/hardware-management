@@ -2,6 +2,8 @@ import ExcelJS from 'exceljs';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ValidationIssue } from './types';
+import { readMigrationWorkbook } from './workbook-reader';
+import { buildMigrationPlan } from './planner';
 
 export async function generateReadyAndPendingWorkbooks(
   sourcePath: string,
@@ -18,6 +20,14 @@ export async function generateReadyAndPendingWorkbooks(
     const rows = blocked.get(issue.sheet) ?? new Set<number>();
     rows.add(issue.row);
     blocked.set(issue.sheet, rows);
+  }
+  const workbook = await readMigrationWorkbook(sourcePath);
+  const plan = await buildMigrationPlan(workbook);
+  for (const item of plan) {
+    if (item.validationStatus !== 'BLOCKED') continue;
+    const rows = blocked.get(item.sheet) ?? new Set<number>();
+    rows.add(item.sourceRow);
+    blocked.set(item.sheet, rows);
   }
   for (const issue of issues) {
     if (!issue.message.startsWith('Duplicate stable reference')) continue;
@@ -54,6 +64,15 @@ export async function generateReadyAndPendingWorkbooks(
       new Set([...counts.entries()].filter(([, count]) => count > 1).map(([value]) => value)),
     );
   }
+  const blockedEmployeeCodes = new Set<string>();
+  const employeeSheet = source.getWorksheet('02 Employees');
+  if (employeeSheet) {
+    for (let rowNumber = 2; rowNumber <= employeeSheet.rowCount; rowNumber += 1) {
+      const code = String((employeeSheet.getRow(rowNumber).values as unknown[])[1] ?? '').trim();
+      if (code && blocked.get('02 Employees')?.has(rowNumber))
+        blockedEmployeeCodes.add(code);
+    }
+  }
 
   for (const sheet of source.worksheets) {
     if (sheet.name === '14 Data Issues') continue;
@@ -81,7 +100,12 @@ export async function generateReadyAndPendingWorkbooks(
         referenceIndex >= 0 ? String(values[referenceIndex] ?? '').trim() : '';
       const duplicateReference =
         referenceValue !== '' && Boolean(duplicateValues.get(sheet.name)?.has(referenceValue));
-      if (blocked.get(sheet.name)?.has(rowNumber) || duplicateReference)
+      let dependentRowBlocked = false;
+      if (sheet.name === '09 Asset Assignments') {
+        const employeeCode = String(values[1] ?? '').trim();
+        dependentRowBlocked = blockedEmployeeCodes.has(employeeCode);
+      }
+      if (blocked.get(sheet.name)?.has(rowNumber) || duplicateReference || dependentRowBlocked)
         pendingSheet.addRow(values);
       else
         readySheet.addRow(values);

@@ -14,6 +14,7 @@
 | M-16 | Standard Excel migration framework | Implemented, owner review required | One versioned workbook schema, reusable CLI, template/example/current/dry-run workbooks, and migration documentation are complete. No company-data execution was performed. |
 | M-17 | Employee login and consolidated source preparation | Implemented, owner review required | Consolidated three available owner workbooks; no company records or user accounts changed. |
 | M-18 | Migration correction and execution readiness | Readiness review complete | `Resources.xlsx` matches the reported Resources(1) checksum. Ready workbook: zero validation blockers. Consolidated/pending/dry-run workbooks remain owner-review items. No actual migration execute ran. |
+| M-18.1 | Resolve migration blockers | Ready for owner review | Original 307 database-resolution blockers resolved to zero in the ready plan through dependency resolution and parser correction. Genuine pending records remain. Resigned login and employee own-record guards corrected. No actual data execution. |
 | M-17 | Actual company data consolidation and login provisioning | Prepared, owner review required | Consolidated three owner workbooks, added Employee Logins schema 1.1, generated pending/dry-run reports, and did not execute company-data migration or create employee accounts. |
 
 `Resources.xlsx` remains an untracked migration source and must not be committed.

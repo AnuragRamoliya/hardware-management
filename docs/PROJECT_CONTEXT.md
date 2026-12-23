@@ -32,6 +32,12 @@
 > the available `Resources.xlsx` exactly matched the previously reported SHA-256 checksum.
 > A ready/pending split was generated. The ready workbook validates with zero blocking errors,
 > while database-resolution dry-run blockers remain in the pending review.
+>
+> **M-18.1 blocker resolution (December 23, 2026):** Same-batch dependency planning and
+> source-parser correction reduced the original 307 database-resolution blockers to zero in the
+> ready workbook. Genuine unresolved employee/asset/assignment data remains in the pending
+> workbook. Resigned employee login handling and employee own-record route guards were corrected;
+> no actual company migration or account provisioning was executed.
 
 ---
 

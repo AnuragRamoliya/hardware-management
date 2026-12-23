@@ -35,6 +35,7 @@
     "migration:excel:execute": "tsx scripts/migration/excel/index.ts execute",
     "migration:excel:reconcile": "tsx scripts/migration/excel/index.ts reconcile",
     "migration:excel:split-review": "tsx scripts/migration/excel/index.ts split-review",
+    "migration:excel:blockers": "tsx scripts/migration/excel/blocker-report.ts",
     "migration:excel:consolidate": "tsx scripts/migration/excel/consolidate_sources.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
