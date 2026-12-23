@@ -43,6 +43,7 @@ uploads/
 temp/
 tmp/
 storage/
+.migration-output/
 
 # IDE & OS Files
 .idea/

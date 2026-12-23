@@ -9,5 +9,6 @@
 | M-03C | Eight unrelated backend regressions | Deferred | Not changed or claimed fixed by M-03R. |
 | M-03R | Remove temporary Phase-M infrastructure | Complete | Temporary schemas/worktrees removed; CI comparison setup reverted. |
 | Next | Employee and asset migration planning/execution | Not started | Requires a separate task. Do not import data as part of M-03R. |
+| M-04/M-05/M-07/M-09/M-12 | Local workbook migration execution | Partial | `hardware_store_v2` now contains 28 imported employees, 158 individual assets, 102 quantity resource rows, and migration provenance. Current/historical assignments are unresolved because employee or asset identity verification is incomplete. |
 
 `Resources.xlsx` remains an untracked migration source and must not be committed.

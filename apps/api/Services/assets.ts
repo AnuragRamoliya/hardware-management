@@ -19,6 +19,7 @@ import { createActivityLog, getSorting } from '../Utils/helpers';
 import type { ListDto, UserInfo } from '../Types/api';
 
 const assetFields = [
+  'asset_tag',
   'serial_no',
   'category_id',
   'brand',
@@ -236,18 +237,24 @@ export class AssetService {
       const data = Object.fromEntries(
         assetFields.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]),
       );
+      const requestedTag =
+        typeof input.asset_tag === 'string' && input.asset_tag.trim()
+          ? input.asset_tag.trim()
+          : 'AST-TMP-' + crypto.randomBytes(8).toString('hex');
       const asset = await assets.create(
         {
           ...data,
-          asset_tag: 'AST-TMP-' + crypto.randomBytes(8).toString('hex'),
+          asset_tag: requestedTag,
           status: STATUS.ACTIVE,
           created_by: actor.id,
         },
         { transaction },
       );
       const assetId = Number(asset.get('id'));
-      const assetTag = `AST-${String(assetId).padStart(6, '0')}`;
-      await asset.update({ asset_tag: assetTag }, { transaction });
+      if (typeof input.asset_tag !== 'string' || !input.asset_tag.trim()) {
+        const assetTag = `AST-${String(assetId).padStart(6, '0')}`;
+        await asset.update({ asset_tag: assetTag }, { transaction });
+      }
       await this.log(transaction, actor, assetId, 'created', record(asset));
       return record(asset);
     });

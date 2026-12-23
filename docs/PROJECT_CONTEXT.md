@@ -8,6 +8,12 @@
 > databases and temporary Git worktrees are not part of the migration workflow. Actual migration
 > remains a separate, owner-controlled task.
 
+> **Local migration progress (December 23, 2026):** The initial `Resources.xlsx` migration dry run
+> and verified batch execution were completed against `hardware_store_v2`. Employee master and
+> quantity resource opening stock imports are present. Current/historical asset assignments remain
+> unresolved where exact employee identity or source asset matching could not be verified. Password
+> and credential sheets were excluded; no credentials were imported.
+
 ---
 
 ## 1. Project Overview & Business Goals

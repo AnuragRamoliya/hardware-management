@@ -45,7 +45,7 @@ router.post(
   userAuth,
   write,
   validate([
-    body('asset_tag').not().exists(),
+    body('asset_tag').optional().isString().trim().isLength({ min: 1, max: 32 }),
     body('condition').optional().isIn(['new', 'good', 'fair', 'poor']),
     body('asset_status').optional().isInt({ min: 1, max: 6 }),
   ]),
