@@ -69,6 +69,19 @@ export async function resolveQuantityResource(resourceCode: string): Promise<Res
   };
 }
 
+export async function resolveUserByEmail(email: string): Promise<ResolvedRecord & { userId: number | null }> {
+  if (!email) return { id: null, matches: 0, userId: null };
+  const [rows] = await sequelize.query(
+    'SELECT id FROM users WHERE email=? LIMIT 2',
+    { replacements: [email.toLowerCase()] },
+  );
+  return {
+    id: (rows as any[]).length === 1 ? Number((rows as any[])[0].id) : null,
+    matches: (rows as any[]).length,
+    userId: (rows as any[]).length === 1 ? Number((rows as any[])[0].id) : null,
+  };
+}
+
 export async function resolveStableRecord(
   entityType: string,
   sourceKey: string,

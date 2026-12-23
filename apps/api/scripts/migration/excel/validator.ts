@@ -34,7 +34,7 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
       }
     }
   }
-  if (schemaVersion !== MIGRATION_SCHEMA_VERSION) {
+  if (!['1.0', '1.1'].includes(schemaVersion) || (schemaVersion === '1.1' && schemaVersion !== MIGRATION_SCHEMA_VERSION)) {
     issues.push({
       sheet: '01 Instructions',
       row: 1,
@@ -172,7 +172,7 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
     }
   }
 
-  for (const sheetName of ['02 Employees', '07 Assets', '10 Quantity Resources', '09 Asset Assignments', '11 Quantity Stock Movements', '12 Quantity Allocations', '13 Employee Code Corrections']) {
+  for (const sheetName of ['02 Employees', '07 Assets', '10 Quantity Resources', '09 Asset Assignments', '11 Quantity Stock Movements', '12 Quantity Allocations', '13 Employee Code Corrections', '15 Employee Logins']) {
     const sheet = workbook.worksheets.find((candidate) => candidate.name === sheetName);
     if (!sheet) continue;
     const headers = (sheet.getRow(1).values as unknown[]).slice(1).map(text);
@@ -183,6 +183,7 @@ export async function validateWorkbook(filePath: string): Promise<ValidationIssu
       : sheetName === '09 Asset Assignments' ? 'assignment_reference'
       : sheetName === '11 Quantity Stock Movements' ? 'movement_reference'
       : sheetName === '12 Quantity Allocations' ? 'allocation_reference'
+      : sheetName === '15 Employee Logins' ? 'employee_code'
       : 'correction_reference';
     const index = headers.indexOf(referenceIndex);
     if (index < 0) continue;

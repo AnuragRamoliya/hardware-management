@@ -23,6 +23,10 @@
 > framework is available. The standard workbook, synthetic example, converted current workbook,
 > dry-run report, validation, planning, reconciliation, and execution capability use versioned
 > data-driven mappings. Actual company-data execution remains separately authorized.
+>
+> **M-17 consolidation (December 23, 2026):** Three owner workbooks were consolidated into the
+> version 1.1 Excel format, with a separate Employee Logins sheet and pending-review/dry-run
+> outputs. No employee accounts, assets, assignments or stock records were changed.
 
 ---
 

@@ -6,6 +6,7 @@ import {
   resolveNamedRecord,
   resolveQuantityResource,
   resolveStableRecord,
+  resolveUserByEmail,
 } from './resolver';
 
 export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<MigrationPlanItem[]> {
@@ -43,6 +44,33 @@ export async function buildMigrationPlan(workbook: MigrationWorkbook): Promise<M
       action: reason ? 'BLOCKED' : existing.id ? 'UPDATE' : 'BLOCKED',
       existingId: existing.id,
       normalizedRecord: { existing_employee_code: existingCode, corrected_employee_code: correctedCode, ...row },
+      validationStatus: reason ? 'BLOCKED' : 'READY',
+      reason,
+    });
+  }
+
+  for (const row of workbook.sheets['15 Employee Logins'] ?? []) {
+    const employeeCode = String(row.employee_code ?? '').trim();
+    const email = String(row.email ?? '').trim().toLowerCase();
+    const employee = await resolveEmployee(employeeCode);
+    const user = await resolveUserByEmail(email);
+    const action = String(row.login_action ?? '').toLowerCase();
+    const status = String(row.employee_status ?? '').toLowerCase();
+    let reason: string | null = null;
+    if (!employee.id) reason = 'Employee code could not be resolved uniquely.';
+    else if (!email) reason = 'Official login email is missing.';
+    else if (user.matches > 1) reason = 'Duplicate existing user email.';
+    else if (status === 'unknown') reason = 'Employment status is unresolved.';
+    else if (status === 'active' && action === 'disable') reason = 'Cannot disable an active employee through login provisioning.';
+    else if (status === 'resigned' && action === 'create') reason = 'Resigned employees cannot receive new login access.';
+    plan.push({
+      sheet: '15 Employee Logins',
+      sourceRow: row.__row,
+      entityType: 'employee_login',
+      businessReference: `${employeeCode}|${email}`,
+      action: reason ? 'BLOCKED' : action === 'hold' ? 'SKIPPED' : 'INSERT',
+      existingId: user.userId,
+      normalizedRecord: { ...row, employee_code: employeeCode, email },
       validationStatus: reason ? 'BLOCKED' : 'READY',
       reason,
     });

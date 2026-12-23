@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import crypto from 'node:crypto';
 import { env } from '../../../Config/env';
 import { sequelize } from '../../../Config/database';
 import type { MigrationPlanItem, MigrationWorkbook } from './types';
+import { createHashPassword } from '../../../Utils/helpers';
 
 async function getSuperAdminId(): Promise<number> {
   const [rows] = await sequelize.query(
@@ -102,6 +104,91 @@ export async function executeMigration(
         continue;
       }
       if (item.action !== 'INSERT' && item.action !== 'UPDATE') continue;
+
+      if (item.entityType === 'employee_login') {
+        const record = item.normalizedRecord;
+        const employeeCode = String(record.employee_code);
+        const email = String(record.email).toLowerCase();
+        const action = String(record.login_action).toLowerCase();
+        const [employees] = await sequelize.query(
+          'SELECT id,first_name,last_name FROM employees WHERE employee_code=? AND status<>2 LIMIT 2',
+          { replacements: [employeeCode], transaction },
+        );
+        if ((employees as any[]).length !== 1) continue;
+        const employee = (employees as any[])[0];
+        const [existingUsers] = await sequelize.query(
+          'SELECT id,status FROM users WHERE email=? LIMIT 2',
+          { replacements: [email], transaction },
+        );
+        if ((existingUsers as any[]).length > 1) continue;
+
+        if (action === 'link' && (existingUsers as any[]).length === 1) {
+          await sequelize.query(
+            'UPDATE employees SET user_id=?,updated_by=?,updatedAt=NOW() WHERE id=?',
+            {
+              replacements: [Number((existingUsers as any[])[0].id), superAdminId, Number(employee.id)],
+              transaction,
+            },
+          );
+          executed += 1;
+        } else if (action === 'create' && (existingUsers as any[]).length === 0) {
+          const [roles] = await sequelize.query(
+            "SELECT id FROM roles WHERE type='employee' AND status=1 LIMIT 2",
+            { transaction },
+          );
+          if ((roles as any[]).length !== 1) throw new Error('Employee role could not be resolved uniquely.');
+          const randomPassword = crypto.randomBytes(32).toString('base64url');
+          const [result] = await sequelize.query(
+            `INSERT INTO users
+             (role_id,first_name,last_name,email,password,status,created_by,createdAt,updatedAt)
+             VALUES (?,?,?,?,?,?,1,?,NOW(),NOW())`,
+            {
+              replacements: [
+                Number((roles as any[])[0].id),
+                String(employee.first_name),
+                String(employee.last_name),
+                email,
+                await createHashPassword(randomPassword),
+                superAdminId,
+              ],
+              transaction,
+            },
+          );
+          const userId = Number((result as any).insertId);
+          await sequelize.query(
+            'UPDATE employees SET user_id=?,updated_by=?,updatedAt=NOW() WHERE id=?',
+            { replacements: [userId, superAdminId, Number(employee.id)], transaction },
+          );
+          executed += 1;
+        } else if (action === 'disable' && (existingUsers as any[]).length === 1) {
+          await sequelize.query(
+            'UPDATE users SET status=2,updated_by=?,updatedAt=NOW() WHERE id=?',
+            { replacements: [superAdminId, Number((existingUsers as any[])[0].id)], transaction },
+          );
+          await sequelize.query(
+            'DELETE FROM user_tokens WHERE user_id=?',
+            { replacements: [Number((existingUsers as any[])[0].id)], transaction },
+          );
+          executed += 1;
+        }
+        await sequelize.query(
+          `INSERT IGNORE INTO migration_records
+           (batch_id,source_sheet,source_row,entity_type,source_key,target_table,target_id,outcome,normalized_record,status,created_by,createdAt,updatedAt)
+           VALUES (?,?,?,?,?,'users',NULL,'created',?,1,?,NOW(),NOW())`,
+          {
+            replacements: [
+              batchId,
+              item.sheet,
+              item.sourceRow,
+              'employee_login',
+              item.businessReference,
+              JSON.stringify({ ...record, password: '[not stored]' }),
+              superAdminId,
+            ],
+            transaction,
+          },
+        );
+      }
 
       if (['departments', 'designations', 'locations', 'asset_categories'].includes(item.entityType)) {
         const table = item.entityType;

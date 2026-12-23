@@ -1,6 +1,9 @@
 # Standard Excel migration format
 
-Schema version: `1.0`
+Schema version: `1.1`
+
+Version `1.0` workbooks remain valid; the `15 Employee Logins` sheet is an
+optional extension in `1.1`.
 
 The migration workbook is validated and parsed dynamically. ChatGPT and external conversion
 tools must use the exact sheet names and column names in this document.
@@ -133,6 +136,19 @@ Required: `issue_reference`, `source_sheet`, `entity_type`, `issue`.
 Optional: `source_row`, `owner_decision`, `corrected_value`.
 
 Use this sheet to preserve unresolved records for owner review.
+
+### 15 Employee Logins
+
+Required: `employee_code`, `email`, `employee_status`, `login_action`.
+
+Optional: `remarks`.
+
+Employee status values: `active`, `resigned`, `unknown`.
+
+Login action values: `create`, `link`, `disable`, `hold`.
+
+No password column is supported. Account creation uses secure random setup credentials
+and no activation email is sent by migration. Resigned employees must use `disable`.
 
 ## CLI
 

@@ -168,6 +168,16 @@ export const SHEET_SCHEMAS: readonly SheetDefinition[] = [
       { name: 'corrected_value', required: false, type: 'text' },
     ],
   },
+  {
+    name: '15 Employee Logins',
+    columns: [
+      { name: 'employee_code', required: true, type: 'text' },
+      { name: 'email', required: true, type: 'email' },
+      { name: 'employee_status', required: true, type: 'enum', enumValues: ['active', 'resigned', 'unknown'] },
+      { name: 'login_action', required: true, type: 'enum', enumValues: ['create', 'link', 'disable', 'hold'] },
+      { name: 'remarks', required: false, type: 'text' },
+    ],
+  },
 ];
 
 export const SHEET_BY_NAME = new Map(

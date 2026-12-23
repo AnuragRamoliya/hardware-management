@@ -21,7 +21,7 @@ describe('Standard Excel migration framework', () => {
     const file = path.join(directory, 'reader.xlsx');
     await generateTemplate(file, true);
     const workbook = await readMigrationWorkbook(file);
-    expect(workbook.schemaVersion).toBe('1.0');
+    expect(workbook.schemaVersion).toBe('1.1');
     expect(workbook.sheets['02 Employees']?.length).toBe(1);
   });
 
@@ -81,5 +81,22 @@ describe('Standard Excel migration framework', () => {
     const issues = await validateWorkbook(file);
     expect(issues.some((issue) => issue.field === 'employee_code')).toBe(true);
     expect(issues.some((issue) => issue.field === 'quantity')).toBe(true);
+  });
+
+  it('validates employee login provisioning without password columns', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-excel-login-'));
+    const file = path.join(directory, 'login.xlsx');
+    await generateTemplate(path.join(directory, 'base.xlsx'), false);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(path.join(directory, 'base.xlsx'));
+    workbook.getWorksheet('15 Employee Logins')?.addRow([
+      'DTL-EMP-0001',
+      'employee@example.local',
+      'active',
+      'create',
+    ]);
+    await workbook.xlsx.writeFile(file);
+    const issues = await validateWorkbook(file);
+    expect(issues).toEqual([]);
   });
 });

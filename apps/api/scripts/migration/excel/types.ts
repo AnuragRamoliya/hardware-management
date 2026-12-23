@@ -1,4 +1,4 @@
-export const MIGRATION_SCHEMA_VERSION = '1.0';
+export const MIGRATION_SCHEMA_VERSION = '1.1';
 
 export type SheetName =
   | '01 Instructions'
@@ -14,7 +14,8 @@ export type SheetName =
   | '11 Quantity Stock Movements'
   | '12 Quantity Allocations'
   | '13 Employee Code Corrections'
-  | '14 Data Issues';
+  | '14 Data Issues'
+  | '15 Employee Logins';
 
 export type IssueSeverity = 'BLOCKED' | 'WARNING';
 
