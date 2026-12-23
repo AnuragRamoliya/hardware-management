@@ -27,6 +27,11 @@
 > **M-17 consolidation (December 23, 2026):** Three owner workbooks were consolidated into the
 > version 1.1 Excel format, with a separate Employee Logins sheet and pending-review/dry-run
 > outputs. No employee accounts, assets, assignments or stock records were changed.
+>
+> **M-18 reconciliation (December 23, 2026):** The owner-reported `Resources(1).xlsx` was absent;
+> the available `Resources.xlsx` exactly matched the previously reported SHA-256 checksum.
+> A ready/pending split was generated. The ready workbook validates with zero blocking errors,
+> while database-resolution dry-run blockers remain in the pending review.
 
 ---
 

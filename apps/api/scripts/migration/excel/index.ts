@@ -10,6 +10,7 @@ import { buildMigrationPlan } from './planner';
 import { executeMigration } from './executor';
 import { summarizePlan } from './reconciler';
 import { generateTemplate, generateCurrentWorkbook } from './template-generator';
+import { generateReadyAndPendingWorkbooks } from './review-generator';
 
 function usage(): string {
   return [
@@ -21,6 +22,7 @@ function usage(): string {
     '  npm run migration:excel:dry-run -- --file=PATH [--output=PATH]',
     '  npm run migration:excel:execute -- --file=PATH',
     '  npm run migration:excel:reconcile -- --file=PATH',
+    '  npm run migration:excel:split-review -- --file=PATH --ready=PATH --pending=PATH',
   ].join('\n');
 }
 
@@ -136,6 +138,19 @@ async function main() {
     if (!output) throw new Error('Missing --output=PATH');
     await generateCurrentWorkbook(output);
     console.log(JSON.stringify({ mode, output }));
+    return;
+  }
+  if (mode === 'split-review') {
+    const file = argument('file');
+    const ready = argument('ready');
+    const pending = argument('pending');
+    if (!file || !ready || !pending)
+      throw new Error('Missing --file=PATH --ready=PATH --pending=PATH');
+    if (!fs.existsSync(file))
+      throw new Error(`Workbook file not found: ${file}`);
+    const issues = await validateWorkbook(file);
+    const result = await generateReadyAndPendingWorkbooks(file, ready, pending, issues);
+    console.log(JSON.stringify({ mode, issueCount: issues.length, ...result }));
     return;
   }
   const file = argument('file');

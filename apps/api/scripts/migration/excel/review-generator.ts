@@ -1,0 +1,118 @@
+import ExcelJS from 'exceljs';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ValidationIssue } from './types';
+
+export async function generateReadyAndPendingWorkbooks(
+  sourcePath: string,
+  readyPath: string,
+  pendingPath: string,
+  issues: ValidationIssue[],
+) {
+  fs.mkdirSync(path.dirname(readyPath), { recursive: true });
+  fs.mkdirSync(path.dirname(pendingPath), { recursive: true });
+
+  const blocked = new Map<string, Set<number>>();
+  for (const issue of issues) {
+    if (issue.severity !== 'BLOCKED') continue;
+    const rows = blocked.get(issue.sheet) ?? new Set<number>();
+    rows.add(issue.row);
+    blocked.set(issue.sheet, rows);
+  }
+  for (const issue of issues) {
+    if (!issue.message.startsWith('Duplicate stable reference')) continue;
+  }
+
+  const source = new ExcelJS.Workbook();
+  await source.xlsx.readFile(sourcePath);
+  const ready = new ExcelJS.Workbook();
+  const pending = new ExcelJS.Workbook();
+  const duplicateValues = new Map<string, Set<string>>();
+  for (const sheet of source.worksheets) {
+    const headers = (sheet.getRow(1).values as unknown[]).slice(1).map((value) => String(value ?? '').trim());
+    const referenceColumn =
+      sheet.name === '02 Employees' ? 'employee_code'
+      : sheet.name === '07 Assets' ? 'asset_tag'
+      : sheet.name === '10 Quantity Resources' ? 'resource_code'
+      : sheet.name === '09 Asset Assignments' ? 'assignment_reference'
+      : sheet.name === '11 Quantity Stock Movements' ? 'movement_reference'
+      : sheet.name === '12 Quantity Allocations' ? 'allocation_reference'
+      : sheet.name === '13 Employee Code Corrections' ? 'correction_reference'
+      : sheet.name === '15 Employee Logins' ? 'employee_code'
+      : null;
+    if (!referenceColumn) continue;
+    const index = headers.indexOf(referenceColumn);
+    if (index < 0) continue;
+    const counts = new Map<string, number>();
+    for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
+      const value = String((sheet.getRow(rowNumber).values as unknown[])[index + 1] ?? '').trim();
+      if (!value) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    duplicateValues.set(
+      sheet.name,
+      new Set([...counts.entries()].filter(([, count]) => count > 1).map(([value]) => value)),
+    );
+  }
+
+  for (const sheet of source.worksheets) {
+    if (sheet.name === '14 Data Issues') continue;
+    const readySheet = ready.addWorksheet(sheet.name);
+    const pendingSheet = pending.addWorksheet(sheet.name);
+    readySheet.addRow((sheet.getRow(1).values as unknown[]).slice(1));
+    pendingSheet.addRow((sheet.getRow(1).values as unknown[]).slice(1));
+    const headers = (sheet.getRow(1).values as unknown[]).slice(1).map((value) => String(value ?? '').trim());
+    const referenceColumn =
+      sheet.name === '02 Employees' ? 'employee_code'
+      : sheet.name === '07 Assets' ? 'asset_tag'
+      : sheet.name === '10 Quantity Resources' ? 'resource_code'
+      : sheet.name === '09 Asset Assignments' ? 'assignment_reference'
+      : sheet.name === '11 Quantity Stock Movements' ? 'movement_reference'
+      : sheet.name === '12 Quantity Allocations' ? 'allocation_reference'
+      : sheet.name === '13 Employee Code Corrections' ? 'correction_reference'
+      : sheet.name === '15 Employee Logins' ? 'employee_code'
+      : null;
+    const referenceIndex = referenceColumn ? headers.indexOf(referenceColumn) : -1;
+    for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
+      const values = (sheet.getRow(rowNumber).values as unknown[]).slice(1);
+      if (!values.some((value) => value !== null && value !== undefined && String(value).trim() !== ''))
+        continue;
+      const referenceValue =
+        referenceIndex >= 0 ? String(values[referenceIndex] ?? '').trim() : '';
+      const duplicateReference =
+        referenceValue !== '' && Boolean(duplicateValues.get(sheet.name)?.has(referenceValue));
+      if (blocked.get(sheet.name)?.has(rowNumber) || duplicateReference)
+        pendingSheet.addRow(values);
+      else
+        readySheet.addRow(values);
+    }
+    readySheet.views = [{ state: 'frozen', ySplit: 1 }];
+    pendingSheet.views = [{ state: 'frozen', ySplit: 1 }];
+  }
+
+  const readyIssues = ready.addWorksheet('14 Data Issues');
+  readyIssues.addRow(['issue_reference', 'source_sheet', 'source_row', 'entity_type', 'issue', 'owner_decision', 'corrected_value']);
+  readyIssues.addRow(['NONE', 'All sheets', '', 'validation', 'No blocking validation issues', '', '']);
+
+  const pendingIssues = pending.addWorksheet('14 Data Issues');
+  pendingIssues.addRow(['issue_reference', 'source_sheet', 'source_row', 'entity_type', 'issue', 'owner_decision', 'corrected_value']);
+  for (const issue of issues) {
+    pendingIssues.addRow([
+      `validation-${issue.sheet}-${issue.row}`,
+      issue.sheet,
+      issue.row,
+      issue.field ?? 'validation',
+      issue.message,
+      '',
+      '',
+    ]);
+  }
+
+  await ready.xlsx.writeFile(readyPath);
+  await pending.xlsx.writeFile(pendingPath);
+  return {
+    readyPath,
+    pendingPath,
+    blockedRows: blocked.size,
+  };
+}
